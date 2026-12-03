@@ -6,3 +6,18 @@ resource "opnsense_interfaces_assignment" "services" {
   device      = opnsense_interfaces_loopback.services.device
   description = "SERVICES"
 }
+
+// Internal network on a VLAN, with the firewall as its gateway (OPNsense 26.7.6 or later)
+resource "opnsense_interfaces_vlan" "iot" {
+  description = "IoT"
+  tag         = 30
+  parent      = "vtnet1"
+  device      = "vlan0.30"
+}
+
+resource "opnsense_interfaces_assignment" "iot" {
+  device       = opnsense_interfaces_vlan.iot.device
+  description  = "IOT"
+  ipv4_type    = "staticv4"
+  ipv4_address = "10.0.30.1/24"
+}

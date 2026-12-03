@@ -7,29 +7,16 @@ import (
 
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/errs"
-	"github.com/browningluke/opnsense-go/pkg/interfaces"
 	"github.com/browningluke/opnsense-go/pkg/opnsense"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var _ resource.Resource = &assignmentResource{}
 var _ resource.ResourceWithConfigure = &assignmentResource{}
 var _ resource.ResourceWithImportState = &assignmentResource{}
-
-type assignmentResourceModel struct {
-	Device      types.String `tfsdk:"device"`
-	Description types.String `tfsdk:"description"`
-	Lock        types.Bool   `tfsdk:"lock"`
-	Id          types.String `tfsdk:"id"`
-}
 
 func newAssignmentResource() resource.Resource {
 	return &assignmentResource{}
@@ -44,32 +31,7 @@ func (r *assignmentResource) Metadata(ctx context.Context, req resource.Metadata
 }
 
 func (r *assignmentResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{
-		MarkdownDescription: "Interface assignments (**Interfaces ▸ Assignments**) turn a device into an interface such as `opt2`, usable in firewall rules and services. OPNsense 26.7 has no API for the IP configuration of an interface, so addresses still have to be set in the GUI. Never reassign the interface you manage OPNsense through without console access.",
-		Attributes: map[string]schema.Attribute{
-			"device": schema.StringAttribute{
-				MarkdownDescription: "Device to assign, e.g. `vtnet2`, `vlan0.10`, `lo1` or `gre0`.",
-				Required:            true,
-			},
-			"description": schema.StringAttribute{
-				MarkdownDescription: "Interface description, shown as its name in the GUI. Defaults to `\"\"`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             stringdefault.StaticString(""),
-			},
-			"lock": schema.BoolAttribute{
-				MarkdownDescription: "Prevent removal of the interface in the GUI. The provider unlocks the interface before deleting it. Defaults to `false`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             booldefault.StaticBool(false),
-			},
-			"id": schema.StringAttribute{
-				MarkdownDescription: "Interface identifier assigned by OPNsense, e.g. `opt2`.",
-				Computed:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			},
-		},
-	}
+	resp.Schema = assignmentResourceSchema()
 }
 
 func (r *assignmentResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -83,14 +45,6 @@ func (r *assignmentResource) Configure(ctx context.Context, req resource.Configu
 		return
 	}
 	r.client = opnsense.NewClient(apiClient)
-}
-
-func assignmentToStruct(d *assignmentResourceModel) *interfaces.Assignment {
-	return &interfaces.Assignment{
-		Device:      api.SelectedMap(d.Device.ValueString()),
-		Description: d.Description.ValueString(),
-		Lock:        tools.BoolToString(d.Lock.ValueBool()),
-	}
 }
 
 func (r *assignmentResource) identifierFor(ctx context.Context, device string) (string, error) {
@@ -111,12 +65,12 @@ func (r *assignmentResource) read(ctx context.Context, id string) (*assignmentRe
 	if err != nil {
 		return nil, err
 	}
-	return &assignmentResourceModel{
-		Device:      types.StringValue(a.Device.String()),
-		Description: types.StringValue(a.Description),
-		Lock:        types.BoolValue(tools.StringToBool(a.Lock)),
-		Id:          types.StringValue(id),
-	}, nil
+	model, err := convertAssignmentStructToSchema(a)
+	if err != nil {
+		return nil, err
+	}
+	model.Id = types.StringValue(id)
+	return model, nil
 }
 
 func (r *assignmentResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -126,7 +80,25 @@ func (r *assignmentResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	_, addErr := r.client.Interfaces().AddAssignment(ctx, assignmentToStruct(&data))
+	// Check support before assigning: an error after AddAssignment would taint the new interface, and replacing it strips it from firewall rules
+	if assignmentIPConfigured(&data) {
+		defaults, err := r.client.Interfaces().GetAssignment(ctx, "")
+		if err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read the interface defaults, got error: %s", err))
+			return
+		}
+		if !assignmentIPFieldsSupported(defaults) {
+			resp.Diagnostics.AddError("Unsupported OPNsense version", fmt.Sprintf("Unable to assign %s: its IP configuration requires OPNsense 26.7.6 or later", data.Device.ValueString()))
+			return
+		}
+	}
+
+	assignment, err := convertAssignmentSchemaToStruct(&data, nil)
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to convert interface %s, got error: %s", data.Device.ValueString(), err))
+		return
+	}
+	_, addErr := r.client.Interfaces().AddAssignment(ctx, assignment)
 	id, err := r.identifierFor(ctx, data.Device.ValueString())
 	if err != nil {
 		if addErr != nil {
@@ -176,7 +148,22 @@ func (r *assignmentResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
-	if err := r.client.Interfaces().UpdateAssignment(ctx, data.Id.ValueString(), assignmentToStruct(&data)); err != nil {
+	current, err := r.client.Interfaces().GetAssignment(ctx, data.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read interface %s, got error: %s", data.Id.ValueString(), err))
+		return
+	}
+	if assignmentIPConfigured(&data) && !assignmentIPFieldsSupported(current) {
+		resp.Diagnostics.AddError("Unsupported OPNsense version", fmt.Sprintf("Unable to update interface %s: its IP configuration requires OPNsense 26.7.6 or later", data.Id.ValueString()))
+		return
+	}
+
+	assignment, err := convertAssignmentSchemaToStruct(&data, current)
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to convert interface %s, got error: %s", data.Id.ValueString(), err))
+		return
+	}
+	if err := r.client.Interfaces().UpdateAssignment(ctx, data.Id.ValueString(), assignment); err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update interface %s, got error: %s", data.Id.ValueString(), err))
 		return
 	}
@@ -207,8 +194,10 @@ func (r *assignmentResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 	if tools.StringToBool(current.Lock) {
+		// The API client sends every field: send the current values, only unlocked
 		current.Lock = "0"
-		if err := r.client.Interfaces().UpdateAssignment(ctx, id, &interfaces.Assignment{Device: current.Device, Description: current.Description, Lock: "0"}); err != nil {
+		current.Identifier = ""
+		if err := r.client.Interfaces().UpdateAssignment(ctx, id, current); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to unlock interface %s, got error: %s", id, err))
 			return
 		}
