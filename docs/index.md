@@ -55,8 +55,9 @@ provider "opnsense" {
 ### Optional
 
 - `allow_insecure` (Boolean) Allow insecure TLS connections. Alternatively, can be configured using the `OPNSENSE_ALLOW_INSECURE` environment variable. Defaults to `false`.
-- `api_key` (String) The API key for a user. Alternatively, can be configured using the `OPNSENSE_API_KEY` environment variable.
-- `api_secret` (String) The API secret for a user. Alternatively, can be configured using the `OPNSENSE_API_SECRET` environment variable.
+- `api_key` (String, Sensitive) The API key for a user. Alternatively, can be configured using the `OPNSENSE_API_KEY` environment variable.
+- `api_secret` (String, Sensitive) The API secret for a user. Alternatively, can be configured using the `OPNSENSE_API_SECRET` environment variable.
+- `ca_cert` (String) PEM-encoded CA certificate(s) trusted to verify the OPNsense certificate, in addition to the system roots. Use this instead of `allow_insecure` for a self-signed or private CA certificate. Alternatively, can be configured using the `OPNSENSE_CA_CERT` environment variable.
 - `max_backoff` (Number) Maximum backoff period in seconds after failed API calls. Alternatively, can be configured using the `OPNSENSE_MAX_BACKOFF` environment variable.
 - `min_backoff` (Number) Minimum backoff period in seconds after failed API calls. Alternatively, can be configured using the `OPNSENSE_MIN_BACKOFF` environment variable.
 - `request_timeout` (Number) Timeout in seconds for a single API request, including reading the response. A request that times out is retried. Alternatively, can be configured using the `OPNSENSE_REQUEST_TIMEOUT` environment variable. Defaults to `120`.

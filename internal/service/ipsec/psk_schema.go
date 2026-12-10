@@ -36,6 +36,7 @@ func pskResourceSchema() schema.Schema {
 				Required:            true,
 			},
 			"pre_shared_key": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "The pre-shared key used for authentication.",
 				Required:            true,
 			},
@@ -80,6 +81,7 @@ func pskDataSourceSchema() dschema.Schema {
 				Computed:            true,
 			},
 			"pre_shared_key": dschema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "The pre-shared key used for authentication.",
 				Computed:            true,
 			},

@@ -81,7 +81,7 @@ resource "opnsense_telegraf_output" "this" {
 - `opentelemetry_compression` (String) Set the compression mode. One of `gzip`, `none`.
 - `opentelemetry_enable` (Boolean) This will enable OpenTelemetry as output.
 - `opentelemetry_header_name` (String) Name of an additional HTTP header to send with requests, e.g. Authorization.
-- `opentelemetry_header_value` (String) Value for the custom header, e.g. Bearer your-token-here.
+- `opentelemetry_header_value` (String, Sensitive) Value for the custom header, e.g. Bearer your-token-here.
 - `opentelemetry_insecure_skip_verify` (Boolean) This will skip chain and host verification.
 - `opentelemetry_server` (String) For gRPC, set the address and port, e.g. 192.168.0.1:4317. For HTTP, use a full URL, e.g. https://collector.example.com/v1/metrics.
 - `opentelemetry_timeout` (Number) Write timeout, formatted as a string. If not provided, will default to 5s. 0s means no timeout (not recommended). `-1` when unset; set `-1` to clear it.

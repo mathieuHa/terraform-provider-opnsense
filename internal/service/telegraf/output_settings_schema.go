@@ -429,6 +429,7 @@ func outputSettingsAttributes() map[string]schema.Attribute {
 			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
 		"opentelemetry_header_value": schema.StringAttribute{
+			Sensitive:           true,
 			MarkdownDescription: "Value for the custom header, e.g. Bearer your-token-here.",
 			Optional:            true,
 			Computed:            true,

@@ -98,7 +98,7 @@ resource "opnsense_acmeclient_validation" "cloudflare" {
 - `dns_desec_token` (String, Sensitive) deSEC token. Defaults to ``.
 - `dns_dgon_key` (String, Sensitive) API Key. Defaults to ``.
 - `dns_dh_key` (String, Sensitive) API Key. Defaults to ``.
-- `dns_dnsexit_api` (String) API Key. Defaults to ``.
+- `dns_dnsexit_api` (String, Sensitive) API Key. Defaults to ``.
 - `dns_dnsexit_auth_pass` (String, Sensitive) Password. Defaults to ``.
 - `dns_dnsexit_auth_user` (String) User. Defaults to ``.
 - `dns_dnshome_password` (String, Sensitive) Password. Defaults to ``.
@@ -152,7 +152,7 @@ resource "opnsense_acmeclient_validation" "cloudflare" {
 - `dns_hostingde_api_key` (String, Sensitive) API key. Defaults to ``.
 - `dns_hostingde_server` (String) Enter the API endpoint, e.g. https://secure.hosting.de or https://partner.http.net. Defaults to ``.
 - `dns_hostinger_token` (String, Sensitive) Token. Defaults to ``.
-- `dns_infoblox_credentials` (String) Use the following format: username:password. Defaults to ``.
+- `dns_infoblox_credentials` (String, Sensitive) Use the following format: username:password. Defaults to ``.
 - `dns_infoblox_server` (String) Enter either the IP address or FQDN of your Infoblox appliance. Defaults to ``.
 - `dns_infomaniak_token` (String, Sensitive) API Token. Defaults to ``.
 - `dns_internetbs_key` (String, Sensitive) API Key. Defaults to ``.
@@ -203,16 +203,16 @@ resource "opnsense_acmeclient_validation" "cloudflare" {
 - `dns_myloc_token` (String, Sensitive) API Token. Defaults to ``.
 - `dns_mythic_beasts_key` (String, Sensitive) Key. Defaults to ``.
 - `dns_mythic_beasts_secret` (String, Sensitive) Secret. Defaults to ``.
-- `dns_namecheap_api` (String) API Key. Defaults to ``.
+- `dns_namecheap_api` (String, Sensitive) API Key. Defaults to ``.
 - `dns_namecheap_sourceip` (String) Source IP. Defaults to ``.
 - `dns_namecheap_user` (String) User. Defaults to ``.
 - `dns_namecom_token` (String, Sensitive) API Token. Defaults to ``.
 - `dns_namecom_user` (String) User. Defaults to ``.
 - `dns_namesilo_key` (String, Sensitive) Key. Defaults to ``.
-- `dns_nederhost_key` (String) Key. Defaults to ``.
+- `dns_nederhost_key` (String, Sensitive) Key. Defaults to ``.
 - `dns_netcup_cid` (String) Customer number. Defaults to ``.
 - `dns_netcup_key` (String, Sensitive) API Key. Defaults to ``.
-- `dns_netcup_pw` (String) API Password. Defaults to ``.
+- `dns_netcup_pw` (String, Sensitive) API Password. Defaults to ``.
 - `dns_nic_client` (String) ClientId. Defaults to ``.
 - `dns_nic_password` (String, Sensitive) Password. Defaults to ``.
 - `dns_nic_secret` (String, Sensitive) ClientSecret. Defaults to ``.

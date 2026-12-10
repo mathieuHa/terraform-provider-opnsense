@@ -60,7 +60,7 @@ resource "opnsense_acmeclient_action" "gui" {
 - `acme_synology_dsm_deviceid` (String) If Synology DSM has OTP enabled, then the device ID has to be provided so that no OTP is required when running the automation. Defaults to ``.
 - `acme_synology_dsm_devicename` (String) If Synology DSM has OTP enabled, then the device name has to be provided so that no OTP is required when running the automation. Defaults to ``.
 - `acme_synology_dsm_hostname` (String) Hostname of IP address of the Synology DSM, i.e. synology.example.com or 192.168.0.1. Defaults to ``.
-- `acme_synology_dsm_otpcode` (String) If Synology DSM has OTP enabled, then a OTP may be required. Defaults to ``.
+- `acme_synology_dsm_otpcode` (String, Sensitive) If Synology DSM has OTP enabled, then a OTP may be required. Defaults to ``.
 - `acme_synology_dsm_password` (String, Sensitive) Password. Defaults to ``.
 - `acme_synology_dsm_port` (Number) Port that will be used when connecting to Synology DSM. Defaults to `5000`.
 - `acme_synology_dsm_scheme` (String) Connection scheme that will be used when uploading certificates to Synology DSM. One of `http`, `https`. Defaults to `http`.

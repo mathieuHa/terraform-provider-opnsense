@@ -671,6 +671,7 @@ func validationResourceSchema() schema.Schema {
 				Sensitive:           true,
 			},
 			"dns_dnsexit_api": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "API Key. Defaults to ``.",
 				Optional:            true,
 				Computed:            true,
@@ -925,6 +926,7 @@ func validationResourceSchema() schema.Schema {
 				Sensitive:           true,
 			},
 			"dns_infoblox_credentials": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "Use the following format: username:password. Defaults to ``.",
 				Optional:            true,
 				Computed:            true,
@@ -1213,6 +1215,7 @@ func validationResourceSchema() schema.Schema {
 				Default:             stringdefault.StaticString(""),
 			},
 			"dns_namecheap_api": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "API Key. Defaults to ``.",
 				Optional:            true,
 				Computed:            true,
@@ -1245,6 +1248,7 @@ func validationResourceSchema() schema.Schema {
 				Sensitive:           true,
 			},
 			"dns_nederhost_key": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "Key. Defaults to ``.",
 				Optional:            true,
 				Computed:            true,
@@ -1264,6 +1268,7 @@ func validationResourceSchema() schema.Schema {
 				Sensitive:           true,
 			},
 			"dns_netcup_pw": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "API Password. Defaults to ``.",
 				Optional:            true,
 				Computed:            true,

@@ -35,7 +35,7 @@ resource "opnsense_monit_settings" "this" {
 - `enabled` (Boolean) Enable or disable monit.
 - `eventqueue_path` (String) The path to the eventqueue directory.
 - `eventqueue_slots` (Number) The number of eventqueue slots. `-1` when unset; set `-1` to clear it.
-- `httpd_allow` (Set of String) The username:password or host/network etc. for accessing the Monit httpd service.See Monit Authentication.
+- `httpd_allow` (Set of String, Sensitive) The username:password or host/network etc. for accessing the Monit httpd service.See Monit Authentication.
 - `httpd_enabled` (Boolean) Start the Monit httpd service.
 - `httpd_password` (String, Sensitive) Monit HTTPD Password.
 - `httpd_port` (Number) Monit HTTPD Port. `-1` when unset; set `-1` to clear it.

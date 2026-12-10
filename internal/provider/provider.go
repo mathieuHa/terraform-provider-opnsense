@@ -2,8 +2,11 @@ package provider
 
 import (
 	"context"
+	"crypto/x509"
+	"errors"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/acmeclient"
@@ -74,6 +77,7 @@ type OPNsenseProviderModel struct {
 	APIKey        types.String `tfsdk:"api_key"`
 	APISecret     types.String `tfsdk:"api_secret"`
 	AllowInsecure types.Bool   `tfsdk:"allow_insecure"`
+	CACert        types.String `tfsdk:"ca_cert"`
 	MaxBackoff    types.Int64  `tfsdk:"max_backoff"`
 	MinBackoff    types.Int64  `tfsdk:"min_backoff"`
 	MaxRetries    types.Int64  `tfsdk:"retries"`
@@ -94,17 +98,23 @@ func (p *opnsenseProvider) Schema(ctx context.Context, req provider.SchemaReques
 				Optional:            true,
 			},
 			"api_key": schema.StringAttribute{
+				Sensitive: true,
 				// Required, but computed from environment variable if possible
 				MarkdownDescription: "The API key for a user. Alternatively, can be configured using the `OPNSENSE_API_KEY` environment variable.",
 				Optional:            true,
 			},
 			"api_secret": schema.StringAttribute{
+				Sensitive: true,
 				// Required, but computed from environment variable if possible
 				MarkdownDescription: "The API secret for a user. Alternatively, can be configured using the `OPNSENSE_API_SECRET` environment variable.",
 				Optional:            true,
 			},
 			"allow_insecure": schema.BoolAttribute{
 				MarkdownDescription: "Allow insecure TLS connections. Alternatively, can be configured using the `OPNSENSE_ALLOW_INSECURE` environment variable. Defaults to `false`.",
+				Optional:            true,
+			},
+			"ca_cert": schema.StringAttribute{
+				MarkdownDescription: "PEM-encoded CA certificate(s) trusted to verify the OPNsense certificate, in addition to the system roots. Use this instead of `allow_insecure` for a self-signed or private CA certificate. Alternatively, can be configured using the `OPNSENSE_CA_CERT` environment variable.",
 				Optional:            true,
 			},
 			"max_backoff": schema.Int64Attribute{
@@ -185,6 +195,15 @@ func (p *opnsenseProvider) Configure(ctx context.Context, req provider.Configure
 		)
 	}
 
+	if data.CACert.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("ca_cert"),
+			"Unknown OPNsense API Value: ca_cert",
+			"The provider cannot create the OPNsense API client as there is an unknown configuration value for ca_cert. "+
+				"Either target apply the source of the value first, set the value statically in the configuration, or use the OPNSENSE_CA_CERT environment variable.",
+		)
+	}
+
 	if data.MaxBackoff.IsUnknown() {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("max_backoff"),
@@ -250,6 +269,15 @@ func (p *opnsenseProvider) Configure(ctx context.Context, req provider.Configure
 	}
 	if !data.AllowInsecure.IsNull() {
 		allowInsecure = data.AllowInsecure.ValueBool()
+	}
+
+	caCert := os.Getenv("OPNSENSE_CA_CERT")
+	if !data.CACert.IsNull() {
+		caCert = data.CACert.ValueString()
+	}
+	rootCAs, err := caCertPool(caCert)
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("ca_cert"), "Invalid OPNsense CA certificate", err.Error())
 	}
 
 	maxBackoffStr := os.Getenv("OPNSENSE_MAX_BACKOFF")
@@ -322,12 +350,25 @@ func (p *opnsenseProvider) Configure(ctx context.Context, req provider.Configure
 		)
 	}
 
+	if strings.HasPrefix(strings.ToLower(uri), "http://") {
+		resp.Diagnostics.AddAttributeWarning(
+			path.Root("uri"),
+			"Unencrypted OPNsense API URI",
+			"The OPNsense API URI uses http://, so the API key and secret are sent in cleartext on every request. Use https:// instead.",
+		)
+	}
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Create the OPNsense client
 	opnOptions := api.Options{
 		Uri:            uri,
 		APIKey:         apiKey,
 		APISecret:      apiSecret,
 		AllowInsecure:  allowInsecure,
+		RootCAs:        rootCAs,
 		MaxBackoff:     maxBackoff,
 		MinBackoff:     minBackoff,
 		MaxRetries:     retries,
@@ -454,4 +495,19 @@ func (p *opnsenseProvider) EphemeralResources(ctx context.Context) []func() ephe
 
 func NewProvider(ctx context.Context) (provider.Provider, error) {
 	return &opnsenseProvider{}, nil
+}
+
+// caCertPool returns the system roots plus the PEM certificates in caCert, or nil when caCert is empty.
+func caCertPool(caCert string) (*x509.CertPool, error) {
+	if caCert == "" {
+		return nil, nil
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM([]byte(caCert)) {
+		return nil, errors.New("ca_cert does not contain any PEM-encoded certificate")
+	}
+	return pool, nil
 }

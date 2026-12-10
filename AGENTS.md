@@ -129,6 +129,10 @@ if d.Enabled == "" {
 
 `internal/service/routes/route_schema.go` is the reference example. Cover both response shapes with unit tests (see `route_schema_test.go`) — CI only runs against one OPNsense version.
 
+### Secrets
+
+Every attribute holding a secret (password, PSK, API key or token, private key, `user:password` strings, auth headers) is `Sensitive: true`, in the resource **and** the data source, whatever its name: otherwise `terraform plan` prints it. When adding a resource, check the OPNsense field help text, not only the attribute name.
+
 ### Schema Documentation
 
 - Source `MarkdownDescription` text from the OPNsense UI help text for that field

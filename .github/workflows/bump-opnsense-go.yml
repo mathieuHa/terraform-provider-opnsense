@@ -24,6 +24,14 @@ jobs:
         env:
           VERSION: ${{ github.event.client_payload.version }}
         run: |
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Refusing to bump to '${VERSION}': not a vX.Y.Z release tag"
+            exit 1
+          fi
+          if go mod edit -json | jq -e '.Replace[]? | select(.Old.Path == "github.com/browningluke/opnsense-go")' > /dev/null; then
+            echo "::error::go.mod replaces github.com/browningluke/opnsense-go, so this bump would not change the build; bump the replace target by hand"
+            exit 1
+          fi
           go get "github.com/browningluke/opnsense-go@${VERSION}"
           go mod tidy
 

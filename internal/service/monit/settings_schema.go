@@ -161,6 +161,7 @@ func settingsAttributes() map[string]schema.Attribute {
 			PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 		},
 		"httpd_allow": schema.SetAttribute{
+			Sensitive:           true,
 			MarkdownDescription: "The username:password or host/network etc. for accessing the Monit httpd service.See Monit Authentication.",
 			Optional:            true,
 			Computed:            true,

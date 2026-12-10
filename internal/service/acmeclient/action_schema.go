@@ -320,6 +320,7 @@ func actionResourceSchema() schema.Schema {
 				Default:             stringdefault.StaticString(""),
 			},
 			"acme_synology_dsm_otpcode": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "If Synology DSM has OTP enabled, then a OTP may be required. Defaults to ``.",
 				Optional:            true,
 				Computed:            true,

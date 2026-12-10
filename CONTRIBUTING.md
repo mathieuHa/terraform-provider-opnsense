@@ -37,7 +37,7 @@ Thank you for your considering contributing to this Terraform provider! This doc
 
 Before you begin, ensure you have the following installed:
 
-- **Go 1.24 or later** - [Download](https://golang.org/dl/)
+- **Go 1.26.12 or later** - [Download](https://golang.org/dl/)
 - **Terraform 1.10+** - [Download](https://developer.hashicorp.com/terraform/install)
 - **OPNsense instance** - Required for running acceptance tests (can be a VM, physical device, or test environment)
 - **Make** - For using the provided Makefile commands (optional but recommended)
