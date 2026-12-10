@@ -82,10 +82,10 @@ def main():
     if err:
         print(f"[stderr] {err}", file=sys.stderr)
 
-    print("Upgrading opnsense package (carries the MVC d_nat fixes)...", flush=True)
-    # -y auto-confirms, -f reinstalls even if same version, then upgrade
-    code, out, err = guest_exec("/usr/sbin/pkg", ["upgrade", "-y", "opnsense"], max_wait_s=600)
-    print(f"pkg upgrade opnsense exit={code}")
+    # Upgrade every package: upgrading only opnsense can leave PHP extensions out of step with PHP (26.7.10 -> 26.7.11)
+    print("Upgrading all packages to the latest patch release...", flush=True)
+    code, out, err = guest_exec("/usr/sbin/pkg", ["upgrade", "-y"], max_wait_s=1200)
+    print(f"pkg upgrade exit={code}")
     if out:
         print(out)
     if err:
@@ -103,6 +103,7 @@ def main():
             sys.exit(f"both pkg upgrade and opnsense-update failed; last exit={code}")
 
     print("Restarting configd + lighttpd to pick up the new MVC code...", flush=True)
+    guest_exec("/usr/sbin/service", ["configd", "restart"], max_wait_s=60)
     guest_exec("/usr/local/sbin/configctl", ["webgui", "restart"], max_wait_s=60)
     time.sleep(5)
 

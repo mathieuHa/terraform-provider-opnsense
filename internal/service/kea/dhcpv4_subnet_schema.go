@@ -215,14 +215,14 @@ func dhcpv4SubnetResourceSchema() schema.Schema {
 				Default:             stringdefault.StaticString(""),
 			},
 			"server_hostname": schema.StringAttribute{
-				MarkdownDescription: "Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Defaults to `\"\"`.",
+				MarkdownDescription: "Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Requires OPNsense 26.7.11 or later. Defaults to `\"\"`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
 				Validators:          []validator.String{bootpServerHostnameValidator},
 			},
 			"boot_file_name": schema.StringAttribute{
-				MarkdownDescription: "Boot filename sent in the BOOTP file field (maximum 127 bytes). Unlike `tftp_bootfile` (option 67), this sets the fixed BOOTP header field. Defaults to `\"\"`.",
+				MarkdownDescription: "Boot filename sent in the BOOTP file field (maximum 127 bytes). Unlike `tftp_bootfile` (option 67), this sets the fixed BOOTP header field. Requires OPNsense 26.7.11 or later. Defaults to `\"\"`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
@@ -433,8 +433,8 @@ func dhcpv4SubnetDataSourceSchema() dschema.Schema {
 			"match_code":      dschema.StringAttribute{MarkdownDescription: "DHCP option code clients must send with matching data to use this subnet.", Computed: true},
 			"match_encoding":  dschema.StringAttribute{MarkdownDescription: "Encoding used to evaluate the match condition.", Computed: true},
 			"match_data":      dschema.StringAttribute{MarkdownDescription: "Data to match against the DHCP option selected in `match_code`.", Computed: true},
-			"server_hostname": dschema.StringAttribute{MarkdownDescription: "Boot server hostname sent in the BOOTP sname field.", Computed: true},
-			"boot_file_name":  dschema.StringAttribute{MarkdownDescription: "Boot filename sent in the BOOTP file field.", Computed: true},
+			"server_hostname": dschema.StringAttribute{MarkdownDescription: "Boot server hostname sent in the BOOTP sname field. Requires OPNsense 26.7.11 or later.", Computed: true},
+			"boot_file_name":  dschema.StringAttribute{MarkdownDescription: "Boot filename sent in the BOOTP file field. Requires OPNsense 26.7.11 or later.", Computed: true},
 			"ping_check":      dschema.BoolAttribute{MarkdownDescription: "Whether the DHCP server pings an address to ensure it is not in use before allocating it.", Computed: true},
 			"options":         dschema.SetAttribute{MarkdownDescription: "UUIDs of the custom options sent to the clients.", Computed: true, ElementType: types.StringType},
 			"description": dschema.StringAttribute{

@@ -28,6 +28,7 @@ func newDhcpv4SubnetResource() resource.Resource {
 // dhcpv4SubnetResource defines the resource implementation.
 type dhcpv4SubnetResource struct {
 	client opnsense.Client
+	api    *api.Client
 }
 
 func (r *dhcpv4SubnetResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -59,12 +60,18 @@ func (r *dhcpv4SubnetResource) Configure(ctx context.Context, req resource.Confi
 	}
 
 	r.client = opnsense.NewClient(apiClient)
+	r.api = apiClient
 }
 
 func (r *dhcpv4SubnetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var data *dhcpv4SubnetResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	checkBootOptionsSupported(ctx, r.api, "/kea/dhcpv4/get_subnet", "subnet4", data.ServerHostname, data.BootFileName, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -140,6 +147,11 @@ func (r *dhcpv4SubnetResource) Update(ctx context.Context, req resource.UpdateRe
 	var data *dhcpv4SubnetResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	checkBootOptionsSupported(ctx, r.api, "/kea/dhcpv4/get_subnet", "subnet4", data.ServerHostname, data.BootFileName, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

@@ -4,6 +4,17 @@ Manage OPNsense® firewalls as code through the OPNsense API: firewall rules and
 
 **Documentation: <https://mathieuha.github.io/terraform-provider-opnsense/>** — [quickstart](https://mathieuha.github.io/terraform-provider-opnsense/quickstart/), [guides](https://mathieuha.github.io/terraform-provider-opnsense/guides/singletons/) and the [list of supported resources](https://mathieuha.github.io/terraform-provider-opnsense/resources/).
 
+## Compatibility
+
+| Provider | Tested on OPNsense |
+|---|---|
+| 0.43 and later | 26.7, latest patch release |
+| 0.40 – 0.42 | 26.7 |
+| 0.17 – 0.39 | 26.1 |
+| 0.12 – 0.16 | 25.7 |
+
+A few attributes need a recent patch release within the series: the [compatibility page](https://mathieuha.github.io/terraform-provider-opnsense/compatibility/) lists them, with the OPNsense behavior changes that affect the provider.
+
 > [!WARNING]
 > Until v1.0, resource and data source schemas may change between minor releases. Read the [release notes](https://github.com/mathieuHa/terraform-provider-opnsense/releases) before upgrading.
 
