@@ -135,6 +135,10 @@ if d.Enabled == "" {
 
 `internal/service/routes/route_schema.go` is the reference example. Cover both response shapes with unit tests (see `route_schema_test.go`) — CI only runs against one OPNsense version.
 
+### OPNsense Version Requirements
+
+When a resource or attribute needs a minimum OPNsense (or plugin) version, end its description with `Requires OPNsense 26.7.11 or later.` (or `Requires os-frr 2.0 or later.`), in exactly that form: `site/gen.py` builds the minimum-versions table of the compatibility page from it. Older versions ignore unknown fields, so also fail with a clear error before writing when the attribute is set and OPNsense lacks the field (see `internal/service/kea/boot_options.go`), and gate the acceptance test with `acctest.FieldPreCheck` or `acctest.OptionPreCheck`. OPNsense behavior changes go in the table of `site/content/compatibility.md`. When CI moves to a new OPNsense series, update the tested-versions tables there and in `README.md`.
+
 ### Secrets
 
 Every attribute holding a secret (password, PSK, API key or token, private key, `user:password` strings, auth headers) is `Sensitive: true`, in the resource **and** the data source, whatever its name: otherwise `terraform plan` prints it. When adding a resource, check the OPNsense field help text, not only the attribute name.

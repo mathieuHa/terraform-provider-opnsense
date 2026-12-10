@@ -158,6 +158,31 @@ def plugins_table(items):
     return "\n".join(rows)
 
 
+REQUIRES = re.compile(r"Requires (OPNsense|os-[a-z0-9-]+) ([0-9]+(?:\.[0-9]+)+) or later")
+ATTRIBUTE = re.compile(r"^- `([a-z0-9_]+)` \(")
+
+
+def compatibility_table(items):
+    """Lists the resources and attributes whose description says "Requires <product> <version> or later"."""
+    found = {}
+    for it in items:
+        if it["kind"] != "resources":
+            continue
+        m = REQUIRES.search(it["desc"] or "")
+        if m:
+            found.setdefault((m.group(1), m.group(2), it["name"]), set()).add("")
+        for line in it["body"].splitlines():
+            a, m = ATTRIBUTE.match(line), REQUIRES.search(line)
+            if a and m:
+                found.setdefault((m.group(1), m.group(2), it["name"]), set()).add(a.group(1))
+    rows = ["| Requires | Resource | Attributes |", "|---|---|---|"]
+    version = lambda v: tuple(int(x) for x in v.split("."))
+    for (product, ver, name), attrs in sorted(found.items(), key=lambda k: (k[0][0] != "OPNsense", k[0][0], version(k[0][1]), k[0][2])):
+        names = "the whole resource" if "" in attrs else ", ".join(f"`{a}`" for a in sorted(attrs))
+        rows.append(f"| {product} {ver} | [`opnsense_{name}`](reference/resources/{name}.md) | {names} |")
+    return "\n".join(rows)
+
+
 def toml_value(v):
     if isinstance(v, bool):
         return "true" if v else "false"
@@ -271,6 +296,7 @@ def main():
                     text = text.replace("{{ " + k + " }}", str(v))
                 text = text.replace("{{ singletons_table }}", singletons_table(items))
                 text = text.replace("{{ plugins_table }}", plugins_table(items))
+                text = text.replace("{{ compatibility_table }}", compatibility_table(items))
                 if rel.startswith("guides" + os.sep):
                     title = re.search(r"^# (.+)$", text, re.M).group(1)
                     guides.append((title, rel))
@@ -285,6 +311,7 @@ def main():
     project["nav"] = [
         {"Home": "index.md"},
         {"Quickstart": "quickstart.md"},
+        {"Compatibility": "compatibility.md"},
         {"Guides": [{t: r} for t, r in guides]},
         {"Supported resources": "resources.md"},
         {"Reference": [{"Provider configuration": "reference/provider.md"}] + nav_reference(items)},
