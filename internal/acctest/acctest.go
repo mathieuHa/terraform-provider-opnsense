@@ -204,13 +204,12 @@ func InterfacePreCheck(t *testing.T, ifname string) {
 	}
 }
 
-func OptionPreCheck(t *testing.T, endpoint, monad, field string, values ...string) {
+// getModel returns the response of a get endpoint, keyed by monad and field, or skips the test.
+func getModel(t *testing.T, endpoint string) map[string]map[string]json.RawMessage {
 	t.Helper()
-	AccPreCheck(t)
-
 	req, err := http.NewRequest(http.MethodGet, os.Getenv("OPNSENSE_URI")+"/api"+endpoint, nil)
 	if err != nil {
-		t.Fatalf("OptionPreCheck: new request: %v", err)
+		t.Fatalf("%s: new request: %v", endpoint, err)
 	}
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(os.Getenv("OPNSENSE_API_KEY")+":"+os.Getenv("OPNSENSE_API_SECRET"))))
 	client := &http.Client{Transport: &http.Transport{
@@ -218,7 +217,7 @@ func OptionPreCheck(t *testing.T, endpoint, monad, field string, values ...strin
 	}}
 	resp, err := client.Do(req)
 	if err != nil {
-		t.Fatalf("OptionPreCheck: %s: %v", endpoint, err)
+		t.Fatalf("%s: %v", endpoint, err)
 	}
 	defer resp.Body.Close()
 
@@ -226,6 +225,14 @@ func OptionPreCheck(t *testing.T, endpoint, monad, field string, values ...strin
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		t.Skipf("%s: unexpected response: %v", endpoint, err)
 	}
+	return body
+}
+
+func OptionPreCheck(t *testing.T, endpoint, monad, field string, values ...string) {
+	t.Helper()
+	AccPreCheck(t)
+
+	body := getModel(t, endpoint)
 	var options map[string]json.RawMessage
 	if err := json.Unmarshal(body[monad][field], &options); err != nil {
 		t.Skipf("%s: %s.%s has no options", endpoint, monad, field)
@@ -234,6 +241,17 @@ func OptionPreCheck(t *testing.T, endpoint, monad, field string, values ...strin
 		if _, ok := options[v]; !ok {
 			t.Skipf("%s: option %q not available for %s.%s", endpoint, v, monad, field)
 		}
+	}
+}
+
+// FieldPreCheck skips the test unless the OPNsense model has (present true) or lacks (present false) monad.field, to test attributes that
+// only exist from some OPNsense version on.
+func FieldPreCheck(t *testing.T, endpoint, monad, field string, present bool) {
+	t.Helper()
+	AccPreCheck(t)
+
+	if _, ok := getModel(t, endpoint)[monad][field]; ok != present {
+		t.Skipf("%s: %s.%s present is %v, this test needs %v", endpoint, monad, field, ok, present)
 	}
 }
 

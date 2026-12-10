@@ -51,14 +51,14 @@ resource "opnsense_kea_dhcpv4_subnet" "lan" {
 
 ### Optional
 
-- `boot_file_name` (String) Boot filename sent in the BOOTP file field (maximum 127 bytes). Defaults to `""`.
+- `boot_file_name` (String) Boot filename sent in the BOOTP file field (maximum 127 bytes). Requires OPNsense 26.7.11 or later. Defaults to `""`.
 - `client_id` (String) ID of the client in question, as a colon-separated hexadecimal sequence (e.g. `01:02:f3`). Exactly one of `mac_address` and `client_id` must be set. Defaults to `""`.
 - `description` (String) Optional description here for your reference (not parsed).
 - `hostname` (String) Hostname to offer to the client. Defaults to `""`.
 - `mac_address` (String) MAC/Ether address of the client in question. Exactly one of `mac_address` and `client_id` must be set. Defaults to `""`.
 - `next_server` (String) Boot server IPv4 address sent in the BOOTP siaddr field. Defaults to `""`.
 - `options` (Set of String) UUIDs of `opnsense_kea_dhcpv4_option` resources sent to the clients. Defaults to `[]`.
-- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Defaults to `""`.
+- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Requires OPNsense 26.7.11 or later. Defaults to `""`.
 
 ### Read-Only
 

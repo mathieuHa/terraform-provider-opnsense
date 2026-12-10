@@ -64,15 +64,13 @@ func TestAccKeaDhcpv4SubnetResource(t *testing.T) {
 			},
 			// Update the BOOTP, interface and match attributes
 			{
-				Config: testAccDhcpv4SubnetResourceConfigBootp(),
+				Config: testAccDhcpv4SubnetResourceConfigBootp(""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "interface", "wan"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "match_code", "60"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "match_encoding", "string"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "match_data", "PXEClient"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "next_server", "192.168.200.2"),
-					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "server_hostname", "boot.example.com"),
-					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "boot_file_name", "pxelinux.0"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ping_check", "true"),
 				),
 			},
@@ -99,8 +97,8 @@ resource "opnsense_kea_dhcpv4_subnet" "test" {
 `, subnet, pool, autoCollect, router, dns, description)
 }
 
-func testAccDhcpv4SubnetResourceConfigBootp() string {
-	return `
+func testAccDhcpv4SubnetResourceConfigBootp(bootOptions string) string {
+	return fmt.Sprintf(`
 resource "opnsense_kea_dhcpv4_subnet" "test" {
   subnet          = "192.168.200.0/24"
   pools           = ["192.168.200.100 - 192.168.200.150"]
@@ -111,11 +109,53 @@ resource "opnsense_kea_dhcpv4_subnet" "test" {
   match_encoding  = "string"
   match_data      = "PXEClient"
   next_server     = "192.168.200.2"
+  ping_check      = true
+%s}
+`, bootOptions)
+}
+
+const testAccDhcpv4BootOptions = `
   server_hostname = "boot.example.com"
   boot_file_name  = "pxelinux.0"
-  ping_check      = true
-}
 `
+
+// server_hostname and boot_file_name exist since OPNsense 26.7.11
+func TestAccKeaDhcpv4SubnetResource_BootOptions(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.FieldPreCheck(t, "/kea/dhcpv4/get_subnet", "subnet4", "boot_file_name", true) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDhcpv4SubnetResourceConfigBootp(testAccDhcpv4BootOptions),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "server_hostname", "boot.example.com"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "boot_file_name", "pxelinux.0"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_kea_dhcpv4_subnet.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccDhcpv4SubnetResourceConfigBootp(""),
+				Check:  resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "boot_file_name", ""),
+			},
+		},
+	})
+}
+
+func TestAccKeaDhcpv4SubnetResource_BootOptionsUnsupported(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.FieldPreCheck(t, "/kea/dhcpv4/get_subnet", "subnet4", "boot_file_name", false) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccDhcpv4SubnetResourceConfigBootp(testAccDhcpv4BootOptions),
+				ExpectError: regexp.MustCompile(`requires OPNsense 26\.7\.11 or later`),
+			},
+		},
+	})
 }
 
 func TestAccKeaDhcpv4SubnetStaticRoutes(t *testing.T) {

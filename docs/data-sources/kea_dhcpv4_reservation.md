@@ -26,7 +26,7 @@ data "opnsense_kea_dhcpv4_reservation" "example" {
 
 ### Read-Only
 
-- `boot_file_name` (String) Boot filename sent in the BOOTP file field.
+- `boot_file_name` (String) Boot filename sent in the BOOTP file field. Requires OPNsense 26.7.11 or later.
 - `client_id` (String) ID of the client in question.
 - `description` (String) Optional description here for your reference (not parsed).
 - `hostname` (String) Hostname to offer to the client.
@@ -34,5 +34,5 @@ data "opnsense_kea_dhcpv4_reservation" "example" {
 - `mac_address` (String) MAC/Ether address of the client in question.
 - `next_server` (String) Boot server IPv4 address sent in the BOOTP siaddr field.
 - `options` (Set of String) UUIDs of the custom options sent to the clients.
-- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field.
+- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field. Requires OPNsense 26.7.11 or later.
 - `subnet_id` (String) Subnet ID the reservation belongs to.

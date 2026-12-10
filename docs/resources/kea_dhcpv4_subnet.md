@@ -95,7 +95,7 @@ resource "opnsense_kea_dhcpv4_subnet" "example" {
 
 - `allocator` (String) Address allocator: empty for the default, `iterative`, `random` or `flq` (free lease queue). Defaults to `""`.
 - `auto_collect` (Boolean) Automatically update option data from the GUI for relevant attributes. When set, values for `routers`, `dns_servers` and `ntp_servers` will be ignored. Defaults to `true`.
-- `boot_file_name` (String) Boot filename sent in the BOOTP file field (maximum 127 bytes). Unlike `tftp_bootfile` (option 67), this sets the fixed BOOTP header field. Defaults to `""`.
+- `boot_file_name` (String) Boot filename sent in the BOOTP file field (maximum 127 bytes). Unlike `tftp_bootfile` (option 67), this sets the fixed BOOTP header field. Requires OPNsense 26.7.11 or later. Defaults to `""`.
 - `ddns_conflict_resolution_mode` (String) Conflict resolution: empty for `check-with-dhcid`, `no-check-with-dhcid`, `check-exists-with-dhcid` or `no-check-without-dhcid`. Defaults to `""`.
 - `ddns_dns_port` (Number) Port of the DNS server, `-1` for 53. Defaults to `-1`.
 - `ddns_dns_server` (String) Address of the DNS server that receives the updates. Defaults to `""`.
@@ -123,7 +123,7 @@ resource "opnsense_kea_dhcpv4_subnet" "example" {
 - `ping_check` (Boolean) When enabled, the DHCP server will use a ping to ensure that an address is not in use before allocating it to a host. Defaults to `false`.
 - `pools` (Set of String) Set of pools in range or subnet format (e.g. `"192.168.0.100 - 192.168.0.200"` , `"192.0.2.64/26"`). Defaults to `[]`.
 - `routers` (Set of String) Default gateways to offer to the clients. Defaults to `[]`.
-- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Defaults to `""`.
+- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Requires OPNsense 26.7.11 or later. Defaults to `""`.
 - `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. Defaults to `[]`. (see [below for nested schema](#nestedatt--static_routes))
 - `tftp_bootfile` (String) Boot filename to request. Defaults to `""`.
 - `tftp_server` (String) TFTP server address or fqdn. Defaults to `""`.

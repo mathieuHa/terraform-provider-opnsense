@@ -54,13 +54,11 @@ func TestAccKeaDhcpv4ReservationResource(t *testing.T) {
 			},
 			// Switch to a client ID reservation with BOOTP fields
 			{
-				Config: testAccDhcpv4ReservationResourceConfigClientId(),
+				Config: testAccDhcpv4ReservationResourceConfigClientId(""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "mac_address", ""),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "client_id", "01:aa:bb:cc:dd:ee:ff"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "next_server", "192.168.201.2"),
-					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "server_hostname", "boot.example.com"),
-					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "boot_file_name", "ipxe.efi"),
 				),
 			},
 			{
@@ -90,8 +88,8 @@ resource "opnsense_kea_dhcpv4_reservation" "test" {
 `, subnetCIDR, ipAddress, macAddress, hostname, description)
 }
 
-func testAccDhcpv4ReservationResourceConfigClientId() string {
-	return `
+func testAccDhcpv4ReservationResourceConfigClientId(bootOptions string) string {
+	return fmt.Sprintf(`
 resource "opnsense_kea_dhcpv4_subnet" "test" {
   subnet      = "192.168.201.0/24"
   description = "Test subnet for DHCPv4 reservation"
@@ -102,8 +100,31 @@ resource "opnsense_kea_dhcpv4_reservation" "test" {
   ip_address      = "192.168.201.150"
   client_id       = "01:aa:bb:cc:dd:ee:ff"
   next_server     = "192.168.201.2"
+%s}
+`, bootOptions)
+}
+
+// server_hostname and boot_file_name exist since OPNsense 26.7.11
+func TestAccKeaDhcpv4ReservationResource_BootOptions(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.FieldPreCheck(t, "/kea/dhcpv4/get_reservation", "reservation", "boot_file_name", true) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDhcpv4ReservationResourceConfigClientId(`
   server_hostname = "boot.example.com"
   boot_file_name  = "ipxe.efi"
-}
-`
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "server_hostname", "boot.example.com"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "boot_file_name", "ipxe.efi"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_kea_dhcpv4_reservation.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
 }

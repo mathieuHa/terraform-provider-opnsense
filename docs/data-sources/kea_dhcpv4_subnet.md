@@ -28,7 +28,7 @@ data "opnsense_kea_dhcpv4_subnet" "example" {
 
 - `allocator` (String) Address allocator: empty for the default, `iterative`, `random` or `flq` (free lease queue).
 - `auto_collect` (Boolean) Automatically update option data from the GUI for relevant attributes.
-- `boot_file_name` (String) Boot filename sent in the BOOTP file field.
+- `boot_file_name` (String) Boot filename sent in the BOOTP file field. Requires OPNsense 26.7.11 or later.
 - `ddns_conflict_resolution_mode` (String) Conflict resolution: empty for `check-with-dhcid`, `no-check-with-dhcid`, `check-exists-with-dhcid` or `no-check-without-dhcid`.
 - `ddns_dns_port` (Number) Port of the DNS server, `-1` for 53.
 - `ddns_dns_server` (String) Address of the DNS server that receives the updates.
@@ -56,7 +56,7 @@ data "opnsense_kea_dhcpv4_subnet" "example" {
 - `ping_check` (Boolean) Whether the DHCP server pings an address to ensure it is not in use before allocating it.
 - `pools` (Set of String) Set of pools in range or subnet format.
 - `routers` (Set of String) Default gateways to offer to the clients.
-- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field.
+- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field. Requires OPNsense 26.7.11 or later.
 - `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. (see [below for nested schema](#nestedatt--static_routes))
 - `subnet` (String) Subnet in use (e.g. `"192.0.2.64/26"`).
 - `tftp_bootfile` (String) Boot filename to request.
