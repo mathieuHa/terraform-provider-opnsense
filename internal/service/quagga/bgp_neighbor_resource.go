@@ -8,6 +8,7 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/errs"
 	"github.com/browningluke/opnsense-go/pkg/opnsense"
+	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -18,6 +19,7 @@ import (
 var _ resource.Resource = &bgpNeighborResource{}
 var _ resource.ResourceWithConfigure = &bgpNeighborResource{}
 var _ resource.ResourceWithImportState = &bgpNeighborResource{}
+var _ resource.ResourceWithValidateConfig = &bgpNeighborResource{}
 
 func newBGPNeighborResource() resource.Resource {
 	return &bgpNeighborResource{}
@@ -34,6 +36,20 @@ func (r *bgpNeighborResource) Metadata(ctx context.Context, req resource.Metadat
 
 func (r *bgpNeighborResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = quaggaBGPNeighborResourceSchema()
+}
+
+func (r *bgpNeighborResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var multiProtocol types.Bool
+	var family types.Set
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("multi_protocol"), &multiProtocol)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("family"), &family)...)
+	if resp.Diagnostics.HasError() || multiProtocol.IsNull() || multiProtocol.IsUnknown() || family.IsNull() || family.IsUnknown() {
+		return
+	}
+	if multiProtocol.ValueBool() != hasBothBGPFamilies(tools.SetToStringSlice(family)) {
+		resp.Diagnostics.AddAttributeError(path.Root("multi_protocol"), "Conflicting address families",
+			"multi_protocol is deprecated and must match family (true exactly when family contains both \"ipv4\" and \"ipv6\"). Remove multi_protocol and set only family.")
+	}
 }
 
 func (r *bgpNeighborResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

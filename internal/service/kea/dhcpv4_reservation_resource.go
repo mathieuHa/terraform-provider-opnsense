@@ -8,6 +8,7 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/errs"
 	"github.com/browningluke/opnsense-go/pkg/opnsense"
+	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -18,6 +19,7 @@ import (
 var _ resource.Resource = &dhcpv4ReservationResource{}
 var _ resource.ResourceWithConfigure = &dhcpv4ReservationResource{}
 var _ resource.ResourceWithImportState = &dhcpv4ReservationResource{}
+var _ resource.ResourceWithConfigValidators = &dhcpv4ReservationResource{}
 
 func newDhcpv4ReservationResource() resource.Resource {
 	return &dhcpv4ReservationResource{}
@@ -34,6 +36,12 @@ func (r *dhcpv4ReservationResource) Metadata(ctx context.Context, req resource.M
 
 func (r *dhcpv4ReservationResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = dhcpv4ReservationResourceSchema()
+}
+
+func (r *dhcpv4ReservationResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{
+		resourcevalidator.ExactlyOneOf(path.MatchRoot("mac_address"), path.MatchRoot("client_id")),
+	}
 }
 
 func (r *dhcpv4ReservationResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

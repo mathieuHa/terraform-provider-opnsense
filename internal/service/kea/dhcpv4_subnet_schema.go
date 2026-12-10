@@ -2,6 +2,7 @@ package kea
 
 import (
 	"context"
+	"regexp"
 	"strings"
 
 	"github.com/browningluke/opnsense-go/pkg/api"
@@ -10,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
@@ -43,6 +45,14 @@ type dhcpv4SubnetResourceModel struct {
 	NextServer   types.String `tfsdk:"next_server"`
 	TFTPServer   types.String `tfsdk:"tftp_server"`
 	TFTPBootfile types.String `tfsdk:"tftp_bootfile"`
+
+	Interface      types.String `tfsdk:"interface"`
+	MatchCode      types.String `tfsdk:"match_code"`
+	MatchEncoding  types.String `tfsdk:"match_encoding"`
+	MatchData      types.String `tfsdk:"match_data"`
+	ServerHostname types.String `tfsdk:"server_hostname"`
+	BootFileName   types.String `tfsdk:"boot_file_name"`
+	PingCheck      types.Bool   `tfsdk:"ping_check"`
 
 	ValidLifetime              types.Int64  `tfsdk:"valid_lifetime"`
 	Allocator                  types.String `tfsdk:"allocator"`
@@ -176,6 +186,53 @@ func dhcpv4SubnetResourceSchema() schema.Schema {
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
+			},
+			"interface": schema.StringAttribute{
+				MarkdownDescription: "Bind this subnet to an interface (e.g. `lan`). It must be one of the interfaces selected in the Kea DHCPv4 settings. Subnets selecting the same interface are grouped into a shared network. Requires `match_code`, `match_encoding` and `match_data`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{interfaceNeedsMatchCode{}},
+			},
+			"match_code": schema.StringAttribute{
+				MarkdownDescription: "Only clients sending this DHCP option code (e.g. `60`) with matching `match_data` may use this subnet. Leave empty to allow clients regardless of their DHCP options. Required when `interface` is set. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^([1-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])?$`), "must be a DHCPv4 option code between 1 and 254")},
+			},
+			"match_encoding": schema.StringAttribute{
+				MarkdownDescription: "Encoding used to evaluate the match condition. \"Hex\" supports all encapsulated and structured options generically via payload in hexadecimal byte pairs; OPNsense only allows `hex` or the native type of `match_code`. One of `hex`, `ipv4-address`, `ipv6-address`, `uint8`, `uint16`, `uint32`, `int32`, `boolean`, `string`, `fqdn`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{stringvalidator.OneOf("", "hex", "ipv4-address", "ipv6-address", "uint8", "uint16", "uint32", "int32", "boolean", "string", "fqdn")},
+			},
+			"match_data": schema.StringAttribute{
+				MarkdownDescription: "Data to match against the DHCP option selected in `match_code`. `match_code`, `match_encoding` and `match_data` must be set together. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"server_hostname": schema.StringAttribute{
+				MarkdownDescription: "Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{bootpServerHostnameValidator},
+			},
+			"boot_file_name": schema.StringAttribute{
+				MarkdownDescription: "Boot filename sent in the BOOTP file field (maximum 127 bytes). Unlike `tftp_bootfile` (option 67), this sets the fixed BOOTP header field. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{bootpBootFileNameValidator},
+			},
+			"ping_check": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, the DHCP server will use a ping to ensure that an address is not in use before allocating it to a host. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
 			},
 			"options": schema.SetAttribute{
 				MarkdownDescription: "UUIDs of `opnsense_kea_dhcpv4_option` resources sent to the clients. Defaults to `[]`.",
@@ -372,7 +429,14 @@ func dhcpv4SubnetDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Boot filename to request.",
 				Computed:            true,
 			},
-			"options": dschema.SetAttribute{MarkdownDescription: "UUIDs of the custom options sent to the clients.", Computed: true, ElementType: types.StringType},
+			"interface":       dschema.StringAttribute{MarkdownDescription: "Interface this subnet is bound to.", Computed: true},
+			"match_code":      dschema.StringAttribute{MarkdownDescription: "DHCP option code clients must send with matching data to use this subnet.", Computed: true},
+			"match_encoding":  dschema.StringAttribute{MarkdownDescription: "Encoding used to evaluate the match condition.", Computed: true},
+			"match_data":      dschema.StringAttribute{MarkdownDescription: "Data to match against the DHCP option selected in `match_code`.", Computed: true},
+			"server_hostname": dschema.StringAttribute{MarkdownDescription: "Boot server hostname sent in the BOOTP sname field.", Computed: true},
+			"boot_file_name":  dschema.StringAttribute{MarkdownDescription: "Boot filename sent in the BOOTP file field.", Computed: true},
+			"ping_check":      dschema.BoolAttribute{MarkdownDescription: "Whether the DHCP server pings an address to ensure it is not in use before allocating it.", Computed: true},
+			"options":         dschema.SetAttribute{MarkdownDescription: "UUIDs of the custom options sent to the clients.", Computed: true, ElementType: types.StringType},
 			"description": dschema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
 				Computed:            true,
@@ -436,6 +500,13 @@ func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.Subne
 		DdnsOverrideClientUpdate:   tools.BoolToString(d.DdnsOverrideClientUpdate.ValueBool()),
 		DdnsUpdateOnRenew:          tools.BoolToString(d.DdnsUpdateOnRenew.ValueBool()),
 		DdnsConflictResolutionMode: api.SelectedMap(d.DdnsConflictResolutionMode.ValueString()),
+		Interface:                  api.SelectedMap(d.Interface.ValueString()),
+		MatchCode:                  api.SelectedMap(d.MatchCode.ValueString()),
+		MatchEncoding:              api.SelectedMap(d.MatchEncoding.ValueString()),
+		MatchData:                  d.MatchData.ValueString(),
+		ServerHostname:             d.ServerHostname.ValueString(),
+		BootFileName:               d.BootFileName.ValueString(),
+		PingCheck:                  tools.BoolToString(d.PingCheck.ValueBool()),
 		Options:                    optionsList(d.Options),
 		Description:                d.Description.ValueString(),
 	}, nil
@@ -456,6 +527,13 @@ func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceMo
 		NextServer:        types.StringValue(d.NextServer),
 		TFTPServer:        types.StringValue(d.OptionData.TftpServerName),
 		TFTPBootfile:      types.StringValue(d.OptionData.BootFileName),
+		Interface:         types.StringValue(d.Interface.String()),
+		MatchCode:         types.StringValue(d.MatchCode.String()),
+		MatchEncoding:     types.StringValue(d.MatchEncoding.String()),
+		MatchData:         types.StringValue(d.MatchData),
+		ServerHostname:    types.StringValue(d.ServerHostname),
+		BootFileName:      types.StringValue(d.BootFileName),
+		PingCheck:         types.BoolValue(tools.StringToBool(d.PingCheck)),
 		Options:           tools.StringSliceToSet(d.Options),
 		Description:       types.StringValue(d.Description),
 
@@ -496,4 +574,26 @@ func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceMo
 	model.StaticRoutes = v
 
 	return model, nil
+}
+
+// interfaceNeedsMatchCode rejects a non-empty interface without a match_code, which OPNsense refuses.
+type interfaceNeedsMatchCode struct{}
+
+func (interfaceNeedsMatchCode) Description(context.Context) string {
+	return "requires match_code when not empty"
+}
+
+func (v interfaceNeedsMatchCode) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (interfaceNeedsMatchCode) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() || req.ConfigValue.ValueString() == "" {
+		return
+	}
+	var code types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("match_code"), &code)...)
+	if code.IsNull() || (!code.IsUnknown() && code.ValueString() == "") {
+		resp.Diagnostics.AddAttributeError(req.Path, "Missing match_code", "OPNsense only accepts an interface on a subnet that also sets match_code, match_encoding and match_data.")
+	}
 }

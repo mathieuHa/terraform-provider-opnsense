@@ -36,5 +36,6 @@ resource "opnsense_ipsec_child" "example" {
   remote_networks  = ["10.0.0.0/24"]
   request_id       = "100"
   rekey_time       = "1800"
+  replay_window    = 32
   description      = "Example IPsec Child"
 }

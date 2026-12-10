@@ -30,6 +30,10 @@ type hostOverrideResourceModel struct {
 	MXPriority types.Int64  `tfsdk:"mx_priority"`
 	MXDomain   types.String `tfsdk:"mx_host"`
 
+	TTL     types.Int64  `tfsdk:"ttl"`
+	TXTData types.String `tfsdk:"txt_data"`
+	AddPTR  types.Bool   `tfsdk:"add_ptr"`
+
 	Id types.String `tfsdk:"id"`
 }
 
@@ -53,12 +57,12 @@ func hostOverrideResourceSchema() schema.Schema {
 				Required:            true,
 			},
 			"type": schema.StringAttribute{
-				MarkdownDescription: "Type of resource record. Available values: `A`, `AAAA`, `MX`. Defaults to `A`.",
+				MarkdownDescription: "Type of resource record. Available values: `A`, `AAAA`, `MX`, `TXT`. Defaults to `A`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString("A"),
 				Validators: []validator.String{
-					stringvalidator.OneOf("A", "AAAA", "MX"),
+					stringvalidator.OneOf("A", "AAAA", "MX", "TXT"),
 				},
 			},
 			"server": schema.StringAttribute{
@@ -88,6 +92,30 @@ func hostOverrideResourceSchema() schema.Schema {
 						path.MatchRoot("mx_priority"),
 					}...),
 				},
+			},
+			"txt_data": schema.StringAttribute{
+				MarkdownDescription: "Text of the TXT record (up to 255 characters). Must be set when `type` is `TXT`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.LengthAtMost(255),
+				},
+			},
+			"ttl": schema.Int64Attribute{
+				MarkdownDescription: "TTL of the host in seconds, e.g. 3600. Set to `-1` to use the Unbound default. Defaults to `-1`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             int64default.StaticInt64(-1),
+				Validators: []validator.Int64{
+					int64validator.Between(-1, 2147483647),
+				},
+			},
+			"add_ptr": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, add a PTR record for this host. Note that there can only be a single active PTR record per target address. Defaults to `true`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(true),
 			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
@@ -130,7 +158,7 @@ func hostOverrideDataSourceSchema() dschema.Schema {
 				Computed:            true,
 			},
 			"type": dschema.StringAttribute{
-				MarkdownDescription: "Type of resource record. Available values: `A`, `AAAA`, `MX`.",
+				MarkdownDescription: "Type of resource record. Available values: `A`, `AAAA`, `MX`, `TXT`.",
 				Computed:            true,
 			},
 			"server": dschema.StringAttribute{
@@ -143,6 +171,18 @@ func hostOverrideDataSourceSchema() dschema.Schema {
 			},
 			"mx_host": dschema.StringAttribute{
 				MarkdownDescription: "Host name of MX host, e.g. mail.example.com.",
+				Computed:            true,
+			},
+			"txt_data": dschema.StringAttribute{
+				MarkdownDescription: "Text of the TXT record.",
+				Computed:            true,
+			},
+			"ttl": dschema.Int64Attribute{
+				MarkdownDescription: "TTL of the host in seconds. `-1` means the Unbound default is used.",
+				Computed:            true,
+			},
+			"add_ptr": dschema.BoolAttribute{
+				MarkdownDescription: "Whether a PTR record is added for this host.",
 				Computed:            true,
 			},
 		},
@@ -159,6 +199,9 @@ func convertHostOverrideSchemaToStruct(d *hostOverrideResourceModel) (*unbound.H
 		MXDomain:    d.MXDomain.ValueString(),
 		MXPriority:  tools.Int64ToStringNegative(d.MXPriority.ValueInt64()),
 		Description: d.Description.ValueString(),
+		TTL:         tools.Int64ToStringNegative(d.TTL.ValueInt64()),
+		TXTData:     d.TXTData.ValueString(),
+		AddPTR:      tools.BoolToString(d.AddPTR.ValueBool()),
 	}, nil
 }
 
@@ -172,5 +215,8 @@ func convertHostOverrideStructToSchema(d *unbound.HostOverride) (*hostOverrideRe
 		MXPriority:  types.Int64Value(tools.StringToInt64(d.MXPriority)),
 		MXDomain:    types.StringValue(d.MXDomain),
 		Description: tools.StringOrNull(d.Description),
+		TTL:         types.Int64Value(tools.StringToInt64(d.TTL)),
+		TXTData:     types.StringValue(d.TXTData),
+		AddPTR:      types.BoolValue(tools.StringToBool(d.AddPTR)),
 	}, nil
 }

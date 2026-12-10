@@ -64,7 +64,7 @@ func connectionResourceSchema() schema.Schema {
 				Required:            true,
 			},
 			"version": schema.StringAttribute{
-				MarkdownDescription: "IKE version to use (e.g., '1', '2').",
+				MarkdownDescription: "IKE version to use: `0` (IKEv1+IKEv2), `1` (IKEv1) or `2` (IKEv2). IKEv1 is deprecated since OPNsense 26.7, prefer `2`.",
 				Required:            true,
 			},
 			"mobike": schema.StringAttribute{
@@ -172,7 +172,7 @@ func connectionDataSourceSchema() dschema.Schema {
 				Computed:            true,
 			},
 			"version": dschema.StringAttribute{
-				MarkdownDescription: "IKE version to use (e.g., '1', '2').",
+				MarkdownDescription: "IKE version to use: `0` (IKEv1+IKEv2), `1` (IKEv1) or `2` (IKEv2). IKEv1 is deprecated since OPNsense 26.7.",
 				Computed:            true,
 			},
 			"mobike": dschema.StringAttribute{

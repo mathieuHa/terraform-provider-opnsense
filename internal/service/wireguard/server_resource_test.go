@@ -57,10 +57,29 @@ func TestAccWireguardServerResource_WithTunnelAddress(t *testing.T) {
 				Config: testAccWireguardServerResourceWithTunnelConfig(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "name", "test-tunnel-server"),
+					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "debug", "false"),
+					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "carp_depend_on", ""),
+					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "peer_endpoint", ""),
 					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "tunnel_address.#", "1"),
 					resource.TestCheckTypeSetElemAttr("opnsense_wireguard_server.test", "tunnel_address.*", "10.0.0.1/24"),
 					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "port", "51820"),
 				),
+			},
+			{
+				Config: testAccWireguardServerResourceWithPeerGeneratorConfig(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "debug", "true"),
+					resource.TestCheckResourceAttrPair("opnsense_wireguard_server.test", "carp_depend_on", "opnsense_interfaces_vip.test", "id"),
+					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "peer_endpoint", "vpn.example.com:51820"),
+					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "peer_dns", "10.0.0.1,10.0.0.2"),
+					resource.TestCheckResourceAttr("opnsense_wireguard_server.test", "peer_allowed_ips", "10.0.0.0/24,192.168.0.0/16"),
+				),
+			},
+			{
+				ResourceName:            "opnsense_wireguard_server.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"private_key"},
 			},
 		},
 	})
@@ -84,6 +103,32 @@ resource "opnsense_wireguard_server" "test" {
   public_key     = "N6z94WfQPp2uLMs2uPA2CASRZBdPXUCJcZyrFufTkVE="
   tunnel_address = ["10.0.0.1/24"]
   port           = 51820
+}
+`
+}
+
+func testAccWireguardServerResourceWithPeerGeneratorConfig() string {
+	return `
+resource "opnsense_interfaces_vip" "test" {
+  mode        = "carp"
+  interface   = "wan"
+  network     = "203.0.113.78/24"
+  vhid        = 78
+  password    = "tf-acc-wg-carp-secret"
+  description = "tf-acc wireguard carp vip"
+}
+
+resource "opnsense_wireguard_server" "test" {
+  name             = "test-tunnel-server"
+  private_key      = "iD8W5IupKNnbt18tFt9PxpTLlBeBu+yxEUseLQT3OVQ="
+  public_key       = "N6z94WfQPp2uLMs2uPA2CASRZBdPXUCJcZyrFufTkVE="
+  tunnel_address   = ["10.0.0.1/24"]
+  port             = 51820
+  debug            = true
+  carp_depend_on   = opnsense_interfaces_vip.test.id
+  peer_endpoint    = "vpn.example.com:51820"
+  peer_dns         = "10.0.0.1,10.0.0.2"
+  peer_allowed_ips = "10.0.0.0/24,192.168.0.0/16"
 }
 `
 }

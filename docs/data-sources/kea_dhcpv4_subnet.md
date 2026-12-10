@@ -28,6 +28,7 @@ data "opnsense_kea_dhcpv4_subnet" "example" {
 
 - `allocator` (String) Address allocator: empty for the default, `iterative`, `random` or `flq` (free lease queue).
 - `auto_collect` (Boolean) Automatically update option data from the GUI for relevant attributes.
+- `boot_file_name` (String) Boot filename sent in the BOOTP file field.
 - `ddns_conflict_resolution_mode` (String) Conflict resolution: empty for `check-with-dhcid`, `no-check-with-dhcid`, `check-exists-with-dhcid` or `no-check-without-dhcid`.
 - `ddns_dns_port` (Number) Port of the DNS server, `-1` for 53.
 - `ddns_dns_server` (String) Address of the DNS server that receives the updates.
@@ -44,12 +45,18 @@ data "opnsense_kea_dhcpv4_subnet" "example" {
 - `dns_servers` (Set of String) DNS servers to offer to the clients.
 - `domain_name` (String) Domain name to offer to the client.
 - `domain_search` (Set of String) Set of Domain Names to be used by the client to locate not-fully-qualified domain names.
+- `interface` (String) Interface this subnet is bound to.
 - `match_client_id` (Boolean) Whether to match on client-identifier.
+- `match_code` (String) DHCP option code clients must send with matching data to use this subnet.
+- `match_data` (String) Data to match against the DHCP option selected in `match_code`.
+- `match_encoding` (String) Encoding used to evaluate the match condition.
 - `next_server` (String) Next server IP address.
 - `ntp_servers` (Set of String) Set of IP addresses indicating NTP servers available to the client.
 - `options` (Set of String) UUIDs of the custom options sent to the clients.
+- `ping_check` (Boolean) Whether the DHCP server pings an address to ensure it is not in use before allocating it.
 - `pools` (Set of String) Set of pools in range or subnet format.
 - `routers` (Set of String) Default gateways to offer to the clients.
+- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field.
 - `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. (see [below for nested schema](#nestedatt--static_routes))
 - `subnet` (String) Subnet in use (e.g. `"192.0.2.64/26"`).
 - `tftp_bootfile` (String) Boot filename to request.

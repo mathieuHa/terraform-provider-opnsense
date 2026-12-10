@@ -50,6 +50,7 @@ resource "opnsense_ipsec_child" "example" {
   remote_networks  = ["10.0.0.0/24"]
   request_id       = "100"
   rekey_time       = "1800"
+  replay_window    = 32
   description      = "Example IPsec Child"
 }
 ```
@@ -67,12 +68,13 @@ resource "opnsense_ipsec_child" "example" {
 ### Optional
 
 - `close_action` (String) Close action for the Child Resource.
-- `description` (String) Optional description for the PSK.
+- `description` (String) Optional description for the child SA. Defaults to `""`.
 - `dpd_action` (String) DPD action for the Child Resource.
 - `enabled` (String) Enable or disable the Child Resource.
 - `install_policies` (String) Install policies for the Child Resource.
 - `mode` (String) Mode for the Child Resource.
 - `rekey_time` (String) Rekey time for the Child Resource in seconds. `0` disables rekeying. Defaults to `3600`, like OPNsense.
+- `replay_window` (Number) IPsec replay window size for this child SA (`0` to `32`). Set to `0` to disable IPsec replay protection, or `-1` to use the strongSwan default. Defaults to `-1`.
 - `request_id` (String) Request ID for the Child Resource.
 - `sha256_96` (String) Enable or disable SHA256_96.
 - `start_action` (String) Start action for the Child Resource.

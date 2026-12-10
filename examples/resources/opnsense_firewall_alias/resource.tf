@@ -33,3 +33,27 @@ resource "opnsense_firewall_alias" "example_two" {
 
   description = "Example two"
 }
+
+// URL table behind authentication
+variable "blocklist_token" {
+  type      = string
+  sensitive = true
+}
+
+resource "opnsense_firewall_alias" "example_three" {
+  name = "example_three"
+
+  type        = "urltable"
+  content     = ["https://example.com/blocklist.txt"]
+  update_freq = 1
+
+  auth_type = "Bearer"
+  password  = var.blocklist_token
+}
+
+// External alias whose unused entries expire after one hour
+resource "opnsense_firewall_alias" "example_four" {
+  name   = "example_four"
+  type   = "external"
+  expire = 3600
+}

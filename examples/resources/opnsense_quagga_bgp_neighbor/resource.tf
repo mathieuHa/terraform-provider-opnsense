@@ -41,7 +41,7 @@ resource "opnsense_quagga_bgp_neighbor" "example0" {
   next_hop_self     = true
   next_hop_self_all = true
   multi_hop         = true
-  multi_protocol    = true
+  family            = ["ipv4", "ipv6"]
   rr_client         = true
   bfd               = true
 

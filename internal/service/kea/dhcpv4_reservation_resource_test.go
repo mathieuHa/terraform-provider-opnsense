@@ -49,7 +49,24 @@ func TestAccKeaDhcpv4ReservationResource(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "hostname", "test-host-upd"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "description", "Test Kea DHCPv4 Reservation Updated"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "client_id", ""),
 				),
+			},
+			// Switch to a client ID reservation with BOOTP fields
+			{
+				Config: testAccDhcpv4ReservationResourceConfigClientId(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "mac_address", ""),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "client_id", "01:aa:bb:cc:dd:ee:ff"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "next_server", "192.168.201.2"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "server_hostname", "boot.example.com"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "boot_file_name", "ipxe.efi"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_kea_dhcpv4_reservation.test",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			// Delete testing automatically occurs in TestCase
 		},
@@ -71,4 +88,22 @@ resource "opnsense_kea_dhcpv4_reservation" "test" {
   description = %[5]q
 }
 `, subnetCIDR, ipAddress, macAddress, hostname, description)
+}
+
+func testAccDhcpv4ReservationResourceConfigClientId() string {
+	return `
+resource "opnsense_kea_dhcpv4_subnet" "test" {
+  subnet      = "192.168.201.0/24"
+  description = "Test subnet for DHCPv4 reservation"
+}
+
+resource "opnsense_kea_dhcpv4_reservation" "test" {
+  subnet_id       = opnsense_kea_dhcpv4_subnet.test.id
+  ip_address      = "192.168.201.150"
+  client_id       = "01:aa:bb:cc:dd:ee:ff"
+  next_server     = "192.168.201.2"
+  server_hostname = "boot.example.com"
+  boot_file_name  = "ipxe.efi"
+}
+`
 }

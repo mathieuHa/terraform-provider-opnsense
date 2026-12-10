@@ -18,6 +18,7 @@ Host overrides can be used to change DNS results from client queries or to add c
 
 ### Read-Only
 
+- `add_ptr` (Boolean) Whether a PTR record is added for this host.
 - `description` (String) Optional description here for your reference (not parsed).
 - `domain` (String) Domain of the host, e.g. example.com
 - `enabled` (Boolean) Whether this route is enabled.
@@ -25,5 +26,7 @@ Host overrides can be used to change DNS results from client queries or to add c
 - `mx_host` (String) Host name of MX host, e.g. mail.example.com.
 - `mx_priority` (Number) Priority of MX record, e.g. 10.
 - `server` (String) IP address of the host, e.g. 192.168.100.100 or fd00:abcd::1.
-- `type` (String) Type of resource record. Available values: `A`, `AAAA`, `MX`.
+- `ttl` (Number) TTL of the host in seconds. `-1` means the Unbound default is used.
+- `txt_data` (String) Text of the TXT record.
+- `type` (String) Type of resource record. Available values: `A`, `AAAA`, `MX`, `TXT`.
 

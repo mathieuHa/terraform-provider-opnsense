@@ -150,3 +150,34 @@ func TestAssignmentValueDropped(t *testing.T) {
 		}
 	}
 }
+
+func TestConvertAssignmentInterfaceSettings(t *testing.T) {
+	model, err := convertAssignmentStructToSchema(&interfaces.Assignment{
+		Enable:              "1",
+		MTU:                 "1400",
+		DHCP6IAPDLen:        api.SelectedMap("8"),
+		DHCPRejectFrom:      api.SelectedMapList{"192.0.2.1"},
+		DisableVLANHWFilter: api.SelectedMap("2"),
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if model.MTU.ValueInt64() != 1400 || model.MSS.ValueInt64() != -1 || model.DHCP6PrefixDelegationSize.ValueInt64() != 56 ||
+		len(model.DHCPRejectFrom.Elements()) != 1 || model.VLANHardwareFiltering.ValueString() != "default" {
+		t.Fatalf("unexpected conversion: %+v", model)
+	}
+
+	model.MTU = types.Int64Value(-1)
+	model.DHCP6PrefixDelegationSize = types.Int64Value(48)
+	model.VLANHardwareFiltering = types.StringValue("disabled")
+	a, err := convertAssignmentSchemaToStruct(model, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if a.MTU != "" || a.DHCP6IAPDLen != "16" || a.DisableVLANHWFilter != "1" || len(a.DHCPRejectFrom) != 1 {
+		t.Fatalf("unexpected conversion: %+v", a)
+	}
+	if !assignmentIPConfigured(model) {
+		t.Fatal("expected the interface settings to need OPNsense 26.7.6")
+	}
+}

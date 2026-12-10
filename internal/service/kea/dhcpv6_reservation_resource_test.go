@@ -49,7 +49,24 @@ func TestAccKeaDhcpv6ReservationResource(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "hostname", "test-host-v6-upd"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "description", "Test Kea DHCPv6 Reservation Updated"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "prefix", ""),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "hw_address", ""),
 				),
+			},
+			// Switch to a MAC address reservation of a prefix only
+			{
+				Config: testAccDhcpv6ReservationResourceConfigPrefix(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "ip_address", ""),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "prefix", "fd00:201:0:0:1::/80"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "duid", ""),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_reservation.test", "hw_address", "aa:bb:cc:dd:ee:01"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_kea_dhcpv6_reservation.test",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			// Delete testing automatically occurs in TestCase
 		},
@@ -72,4 +89,20 @@ resource "opnsense_kea_dhcpv6_reservation" "test" {
   description = %[5]q
 }
 `, subnetCIDR, ipAddress, duid, hostname, description)
+}
+
+func testAccDhcpv6ReservationResourceConfigPrefix() string {
+	return `
+resource "opnsense_kea_dhcpv6_subnet" "test" {
+  subnet      = "fd00:201::/64"
+  interface   = "wan"
+  description = "Test subnet for DHCPv6 reservation"
+}
+
+resource "opnsense_kea_dhcpv6_reservation" "test" {
+  subnet_id  = opnsense_kea_dhcpv6_subnet.test.id
+  prefix     = "fd00:201:0:0:1::/80"
+  hw_address = "aa:bb:cc:dd:ee:01"
+}
+`
 }

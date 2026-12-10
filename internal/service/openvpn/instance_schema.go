@@ -85,6 +85,7 @@ type instanceResourceModel struct {
 	IfConfigPoolPersist  types.Bool   `tfsdk:"ifconfig_pool_persist"`
 	HTTPProxy            types.String `tfsdk:"http_proxy"`
 	VerifyX509Name       types.String `tfsdk:"verify_x509_name"`
+	Verb                 types.String `tfsdk:"verb"`
 
 	Id types.String `tfsdk:"id"`
 }
@@ -505,6 +506,15 @@ func instanceResourceSchema() schema.Schema {
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
 			},
+			"verb": schema.StringAttribute{
+				MarkdownDescription: "Output verbosity level, `0` (only fatal errors) to `11`. `1` to `4` is normal output, `5` logs packets and `6` and above is debug output. Defaults to `3`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString("3"),
+				Validators: []validator.String{
+					stringvalidator.OneOf("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"),
+				},
+			},
 			"id": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "UUID of the instance.",
@@ -583,6 +593,7 @@ func instanceDataSourceSchema() dschema.Schema {
 			"ifconfig_pool_persist":   dschema.BoolAttribute{MarkdownDescription: "Persist client IP assignments.", Computed: true},
 			"http_proxy":              dschema.StringAttribute{MarkdownDescription: "HTTP proxy target.", Computed: true},
 			"verify_x509_name":        dschema.StringAttribute{MarkdownDescription: "Verify peer X509 name.", Computed: true},
+			"verb":                    dschema.StringAttribute{MarkdownDescription: "Output verbosity level (`0` to `11`).", Computed: true},
 		},
 	}
 }
@@ -658,6 +669,7 @@ func convertInstanceSchemaToStruct(d *instanceResourceModel) (*openvpn.Instance,
 		IfConfigPoolPersist:  tools.BoolToString(d.IfConfigPoolPersist.ValueBool()),
 		HTTPProxy:            d.HTTPProxy.ValueString(),
 		VerifyX509Name:       d.VerifyX509Name.ValueString(),
+		Verb:                 api.SelectedMap(d.Verb.ValueString()),
 	}, nil
 }
 
@@ -725,6 +737,7 @@ func convertInstanceStructToSchema(d *openvpn.Instance) (*instanceResourceModel,
 		IfConfigPoolPersist:  types.BoolValue(tools.StringToBool(d.IfConfigPoolPersist)),
 		HTTPProxy:            types.StringValue(d.HTTPProxy),
 		VerifyX509Name:       types.StringValue(d.VerifyX509Name),
+		Verb:                 types.StringValue(d.Verb.String()),
 	}, nil
 }
 

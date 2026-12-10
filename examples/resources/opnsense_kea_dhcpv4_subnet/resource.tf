@@ -61,5 +61,10 @@ resource "opnsense_kea_dhcpv4_subnet" "example" {
   tftp_server   = "tftp.example.com"
   tftp_bootfile = "bootfile.txt"
 
+  server_hostname = "boot.example.com"
+  boot_file_name  = "pxelinux.0"
+
+  ping_check = true
+
   description = "EXAMPLE"
 }

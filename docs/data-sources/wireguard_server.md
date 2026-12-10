@@ -18,6 +18,8 @@ Server resources can be used to setup Wireguard servers.
 
 ### Read-Only
 
+- `carp_depend_on` (String) The ID of the CARP virtual IP to depend on. When this virtual address is not in master state, then the instance will be shutdown.
+- `debug` (Boolean) Whether the debug flag is set on this instance for enhanced error logging.
 - `disable_routes` (Boolean) Disables installation of routes.
 - `dns` (Set of String) The interface specific DNS servers.
 - `enabled` (Boolean) Whether this server is enabled.
@@ -25,6 +27,9 @@ Server resources can be used to setup Wireguard servers.
 - `instance` (String) The instance number to give the wg interface a unique name (wgX).
 - `mtu` (Number) The interface MTU for this interface. Set to `-1` to use the MTU from main interface.
 - `name` (String) Name of the server.
+- `peer_allowed_ips` (String) The comma-separated allowed IPs to use when peers connect, only used by the peer generator.
+- `peer_dns` (String) The comma-separated DNS servers to use when peers connect, only used by the peer generator.
+- `peer_endpoint` (String) The endpoint that the instance will be reachable at, only used by the peer generator.
 - `peers` (Set of String) List of peer IDs for this server.
 - `port` (Number) The fixed port for this instance to listen on. The standard port range starts at 51820.
 - `private_key` (String, Sensitive) Private key of this server.

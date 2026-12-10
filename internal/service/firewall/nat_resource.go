@@ -8,6 +8,7 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/errs"
 	"github.com/browningluke/opnsense-go/pkg/opnsense"
+	"github.com/browningluke/terraform-provider-opnsense/internal/validators"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -18,6 +19,7 @@ import (
 var _ resource.Resource = &natResource{}
 var _ resource.ResourceWithConfigure = &natResource{}
 var _ resource.ResourceWithImportState = &natResource{}
+var _ resource.ResourceWithConfigValidators = &natResource{}
 
 func newNATResource() resource.Resource {
 	return &natResource{}
@@ -34,6 +36,17 @@ func (r *natResource) Metadata(ctx context.Context, req resource.MetadataRequest
 
 func (r *natResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = natResourceSchema()
+}
+
+func (r *natResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{
+		// source_hash_key only applies to the source-hash pool type
+		validators.RequiresStringEqualsOneOf(
+			path.MatchRoot("source_hash_key"),
+			path.MatchRoot("pool_options"),
+			[]string{"source-hash"},
+		),
+	}
 }
 
 func (r *natResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

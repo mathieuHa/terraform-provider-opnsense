@@ -18,7 +18,9 @@ type dhcpv6ReservationResourceModel struct {
 	SubnetId types.String `tfsdk:"subnet_id"`
 
 	IpAddress    types.String `tfsdk:"ip_address"`
+	Prefix       types.String `tfsdk:"prefix"`
 	DUID         types.String `tfsdk:"duid"`
+	HwAddress    types.String `tfsdk:"hw_address"`
 	Hostname     types.String `tfsdk:"hostname"`
 	DomainSearch types.Set    `tfsdk:"domain_search"`
 
@@ -39,12 +41,28 @@ func dhcpv6ReservationResourceSchema() schema.Schema {
 				Required:            true,
 			},
 			"ip_address": schema.StringAttribute{
-				MarkdownDescription: "IPv6 address to offer to the client.",
-				Required:            true,
+				MarkdownDescription: "IPv6 address to offer to the client. At least one of `ip_address` and `prefix` must be set. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"prefix": schema.StringAttribute{
+				MarkdownDescription: "Prefix to offer to the client in CIDR format (e.g. `2001:db8:1:100::/56`), to reserve a prefix delegation. At least one of `ip_address` and `prefix` must be set. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
 			},
 			"duid": schema.StringAttribute{
-				MarkdownDescription: "DHCP Unique Identifier (DUID) of the client.",
-				Required:            true,
+				MarkdownDescription: "DHCP Unique Identifier (DUID) of the client. Exactly one of `duid` and `hw_address` must be set. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"hw_address": schema.StringAttribute{
+				MarkdownDescription: "MAC/Ether address of the client, used instead of a DUID. Exactly one of `duid` and `hw_address` must be set; `options` require a DUID reservation. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
 			},
 			"hostname": schema.StringAttribute{
 				MarkdownDescription: "Hostname to offer to the client. Defaults to `\"\"`.",
@@ -100,8 +118,16 @@ func dhcpv6ReservationDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "IPv6 address to offer to the client.",
 				Computed:            true,
 			},
+			"prefix": dschema.StringAttribute{
+				MarkdownDescription: "Prefix offered to the client.",
+				Computed:            true,
+			},
 			"duid": dschema.StringAttribute{
 				MarkdownDescription: "DHCP Unique Identifier (DUID) of the client.",
+				Computed:            true,
+			},
+			"hw_address": dschema.StringAttribute{
+				MarkdownDescription: "MAC/Ether address of the client.",
 				Computed:            true,
 			},
 			"hostname": dschema.StringAttribute{
@@ -126,7 +152,9 @@ func convertDhcpv6ReservationSchemaToStruct(d *dhcpv6ReservationResourceModel) (
 	return &kea.ReservationV6{
 		Subnet:       api.SelectedMap(d.SubnetId.ValueString()),
 		IpAddress:    d.IpAddress.ValueString(),
+		Prefix:       d.Prefix.ValueString(),
 		DUID:         d.DUID.ValueString(),
+		HWAddress:    d.HwAddress.ValueString(),
 		Hostname:     d.Hostname.ValueString(),
 		DomainSearch: tools.SetToStringSlice(d.DomainSearch),
 		Options:      optionsList(d.Options),
@@ -138,7 +166,9 @@ func convertDhcpv6ReservationStructToSchema(d *kea.ReservationV6) (*dhcpv6Reserv
 	return &dhcpv6ReservationResourceModel{
 		SubnetId:     types.StringValue(d.Subnet.String()),
 		IpAddress:    types.StringValue(d.IpAddress),
+		Prefix:       types.StringValue(d.Prefix),
 		DUID:         types.StringValue(d.DUID),
+		HwAddress:    types.StringValue(d.HWAddress),
 		Hostname:     types.StringValue(d.Hostname),
 		DomainSearch: tools.StringSliceToSet(d.DomainSearch),
 		Options:      tools.StringSliceToSet(d.Options),

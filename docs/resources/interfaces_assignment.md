@@ -19,6 +19,11 @@ resource "opnsense_interfaces_loopback" "services" {
 resource "opnsense_interfaces_assignment" "services" {
   device      = opnsense_interfaces_loopback.services.device
   description = "SERVICES"
+
+  # IP settings left out keep the value configured on OPNsense
+  ipv4_type    = "staticv4"
+  ipv4_address = "10.255.0.1/32"
+  mtu          = 1400
 }
 
 // Internal network on a VLAN, with the firewall as its gateway (OPNsense 26.7.6 or later)
@@ -49,6 +54,14 @@ resource "opnsense_interfaces_assignment" "iot" {
 - `block_bogons` (Boolean) When enabled, blocks traffic from IP addresses that are reserved (but not RFC 1918) or not yet assigned by IANA. Usually enabled on a WAN. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `block_private` (Boolean) When enabled, blocks traffic from IP addresses reserved for private networks (RFC 1918), loopback and carrier-grade NAT addresses. Usually enabled on a WAN. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `description` (String) Interface description, shown as its name in the GUI. Defaults to `""`.
+- `dhcp6_prefix_delegation_size` (Number) Delegated prefix length provided by the DHCPv6 server (48-64), `-1` for none. Only kept by OPNsense with `ipv6_type` `dhcp6`: when not set, it becomes `64` if `ipv6_type` is another type. Defaults to `64` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `dhcp6_prefix_only` (Boolean) When enabled, only requests an IPv6 prefix, not an IPv6 address. Used with `ipv6_type` `dhcp6`. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `dhcp6_send_prefix_hint` (Boolean) When enabled, sends an IPv6 prefix hint to indicate the desired prefix size for delegation. Used with `ipv6_type` `dhcp6`. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `dhcp_hostname` (String) Hostname sent as DHCP client identifier and hostname when requesting a DHCP lease. Some ISPs may require this. Used with `ipv4_type` `dhcp`. Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `dhcp_reject_from` (Set of String) IPv4 addresses of upstream DHCP servers to ignore, e.g. a cable modem that offers private IPs when it loses upstream sync. Used with `ipv4_type` `dhcp`. Defaults to `[]` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `disable_checksum_offloading` (Boolean) When enabled, disables hardware checksum offloading. Used with `override_hardware_settings`. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `disable_large_receive_offloading` (Boolean) When enabled, disables hardware large receive offloading (LRO). Used with `override_hardware_settings`. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `disable_segmentation_offloading` (Boolean) When enabled, disables hardware TCP segmentation offloading (TSO, TSO4, TSO6). Used with `override_hardware_settings`. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `enabled` (Boolean) Whether to enable the interface. Defaults to `true` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `ipv4_address` (String) Static IPv4 address in CIDR notation, e.g. `10.0.10.254/24`. Required by OPNsense when `ipv4_type` is `staticv4`; when not set, it becomes `""` if `ipv4_type` is another type (OPNsense drops it). Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `ipv4_gateway` (String) Upstream IPv4 gateway (name of a gateway of this interface), for a WAN with a static address. Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
@@ -56,8 +69,16 @@ resource "opnsense_interfaces_assignment" "iot" {
 - `ipv6_address` (String) Static IPv6 address in CIDR notation. Required by OPNsense when `ipv6_type` is `staticv6`; when not set, it becomes `""` if `ipv6_type` is another type (OPNsense drops it). Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `ipv6_gateway` (String) Upstream IPv6 gateway (name of a gateway of this interface), for a WAN with a static address. Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `ipv6_track_interface` (String) Interface (e.g. `wan`) whose delegated prefix this interface tracks, required by OPNsense when `ipv6_type` is `track6` or `idassoc6`; when not set, it becomes `""` if `ipv6_type` is another type (OPNsense drops it). Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `ipv6_track_interface_id` (String) Hexadecimal IPv6 interface ID used to construct the lower part of the resulting IPv6 prefix address, e.g. `0xfff` (at most `0x7fffffffffffffff`). Used with `ipv6_type` `track6` or `idassoc6`. Lowercase without leading zeros, as OPNsense reads it back. Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `ipv6_track_prefix_id` (String) Delegated hexadecimal IPv6 prefix ID, e.g. `0x9`, which determines the configurable /64 network ID based on the dynamic IPv6 connection. Used with `ipv6_type` `track6` or `idassoc6`. Lowercase without leading zeros, as OPNsense reads it back. Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `ipv6_type` (String) IPv6 configuration type: `staticv6`, `dhcp6`, `slaac`, `linklocal`, `6rd`, `6to4`, `idassoc6`, `track6`, `pppoev6`, or `""` for none. Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 - `lock` (Boolean) When enabled, prevents removal of the interface in the GUI. The provider unlocks the interface before deleting it. Defaults to `false`.
+- `mss` (Number) MSS clamping for TCP connections (576-65535): the value minus 40 (IPv4) or 60 (IPv6) is in effect. `-1` to disable. Defaults to `-1` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `mtu` (Number) MTU of the interface (576-65535), `-1` for the adapter's default (typically 1500). Defaults to `-1` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `override_hardware_settings` (Boolean) When enabled, the hardware settings below override the global interface settings. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `promiscuous` (Boolean) When enabled, puts the interface into permanently promiscuous mode. Only to be used for specific use cases requiring the interface to receive all packets. Defaults to `false` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `spoof_mac` (String) MAC address to spoof on the interface, in the format `xx:xx:xx:xx:xx:xx`, or `""` for the hardware address. On a single VLAN interface `promiscuous` is required for this to work. Defaults to `""` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
+- `vlan_hardware_filtering` (String) VLAN hardware filtering: `enabled`, `disabled` or `default` (leave the driver default). Used with `override_hardware_settings`. Defaults to `enabled` for a new interface, otherwise to the current value on OPNsense. Requires OPNsense 26.7.6 or later.
 
 ### Read-Only
 

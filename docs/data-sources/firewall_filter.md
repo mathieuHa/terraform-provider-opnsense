@@ -26,6 +26,7 @@ Firewall filter rules can be used to restrict or allow traffic from and/or to sp
 - `internal_tagging` (Attributes) (see [below for nested schema](#nestedatt--internal_tagging))
 - `no_xmlrpc_sync` (Boolean) Whether this item is excluded from the HA synchronization process. An already existing item with the same UUID on the synchronization target will not be altered or deleted as long as this is active.
 - `priority` (Attributes) (see [below for nested schema](#nestedatt--priority))
+- `rate_limiting` (Attributes) Rate limiting options. (see [below for nested schema](#nestedatt--rate_limiting))
 - `sequence` (Number) The order of this filter rule.
 - `source_routing` (Attributes) (see [below for nested schema](#nestedatt--source_routing))
 - `stateful_firewall` (Attributes) (see [below for nested schema](#nestedatt--stateful_firewall))
@@ -40,6 +41,8 @@ Read-Only:
 - `allow_options` (Boolean) Whether packets with IP options are allowed to pass. Otherwise they are blocked.
 - `destination` (Attributes) (see [below for nested schema](#nestedatt--filter--destination))
 - `direction` (String) The direction of the traffic. The default policy is to filter inbound traffic, which sets the policy to the interface originally receiving the traffic.
+- `divert_to` (String) The service packets matching this rule are sent to (`8000` is Intrusion Detection). When the service is not running, packets are dropped.
+- `icmp6_type` (Set of String) ICMPv6 types matched, as numeric type codes.
 - `icmp_type` (Set of String)
 - `ip_protocol` (String)
 - `log` (Boolean) Whether packets handled by this rule are logged.
@@ -48,6 +51,7 @@ Read-Only:
 - `schedule` (String)
 - `source` (Attributes) (see [below for nested schema](#nestedatt--filter--source))
 - `tcp_flags` (Set of String) The TCP flags that must be set for this rule to match.
+- `tcp_flags_any` (Boolean) Whether packets with any TCP flags are matched (`flags any`).
 - `tcp_flags_out_of` (Set of String) The TCP flags that must be cleared for this rule to match.
 
 <a id="nestedatt--filter--destination"></a>
@@ -78,6 +82,8 @@ Read-Only:
 
 - `interface` (Set of String) The interfaces the filter rule is applied on. An empty set indicates a floating rule that applies to all interfaces.
 - `invert` (Boolean) Whether all but selected interfaces are used.
+- `received_on` (Set of String) Only packets that were initially received on these interfaces or groups (origin) are matched.
+- `received_on_invert` (Boolean) Whether packets that were not received on the selected origin interface are matched.
 
 
 <a id="nestedatt--internal_tagging"></a>
@@ -98,6 +104,15 @@ Read-Only:
 - `match` (Number) Only matches packets which have the given queueing priority assigned.
 - `match_tos` (String)
 - `set` (Number) The specific queueing priority assigned to packets matching this rule. If the packet is transmitted on a vlan(4) interface, the queueing priority will be written as the priority code point in the 802.1Q VLAN header.
+
+
+<a id="nestedatt--rate_limiting"></a>
+### Nested Schema for `rate_limiting`
+
+Read-Only:
+
+- `packets` (Number) Maximum number of packets allowed during the configured time interval.
+- `seconds` (Number) Time interval in seconds over which the maximum packet rate is measured.
 
 
 <a id="nestedatt--source_routing"></a>
@@ -122,6 +137,9 @@ Read-Only:
 - `policy` (String) How states created by this rule are treated, default (as defined in advanced), floating in which case states are valid on all interfaces or interface bound. Interface bound states are more secure, floating more flexible.
 - `timeout` (Number) State Timeout in seconds (TCP only).
 - `type` (String) The state tracking mechanism used, default is full stateful tracking, sloppy ignores sequence numbers, use none for stateless rules.
+- `udp_first` (Number) The state timeout in seconds after the first UDP packet.
+- `udp_multiple` (Number) The state timeout in seconds if both hosts have sent UDP packets.
+- `udp_single` (Number) The state timeout in seconds if the source host sends more than one UDP packet but the destination host has never sent one back.
 
 <a id="nestedatt--stateful_firewall--adaptive_timeouts"></a>
 ### Nested Schema for `stateful_firewall.adaptive_timeouts`

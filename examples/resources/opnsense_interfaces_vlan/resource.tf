@@ -13,4 +13,5 @@ resource "opnsense_interfaces_vlan" "vlan04" {
   priority    = 5
   parent      = "vtnet0"
   device      = "vlan04"
+  proto       = "802.1q"
 }

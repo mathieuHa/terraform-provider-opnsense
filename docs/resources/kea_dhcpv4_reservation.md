@@ -21,6 +21,20 @@ resource "opnsense_kea_dhcpv4_reservation" "example" {
   description = "example host"
 }
 
+# Reservation by client ID, with BOOTP boot server fields
+resource "opnsense_kea_dhcpv4_reservation" "pxe" {
+  subnet_id = opnsense_kea_dhcpv4_subnet.lan.id
+
+  ip_address = "10.8.2.103"
+  client_id  = "01:00:25:96:12:34:56"
+
+  next_server     = "10.8.0.1"
+  server_hostname = "boot.example.com"
+  boot_file_name  = "ipxe.efi"
+
+  description = "PXE host"
+}
+
 resource "opnsense_kea_dhcpv4_subnet" "lan" {
   subnet      = "10.8.0.0/16"
   description = "LAN"
@@ -33,14 +47,18 @@ resource "opnsense_kea_dhcpv4_subnet" "lan" {
 ### Required
 
 - `ip_address` (String) IP address to offer to the client.
-- `mac_address` (String) MAC/Ether address of the client in question.
 - `subnet_id` (String) Subnet ID the reservation belongs to.
 
 ### Optional
 
+- `boot_file_name` (String) Boot filename sent in the BOOTP file field (maximum 127 bytes). Defaults to `""`.
+- `client_id` (String) ID of the client in question, as a colon-separated hexadecimal sequence (e.g. `01:02:f3`). Exactly one of `mac_address` and `client_id` must be set. Defaults to `""`.
 - `description` (String) Optional description here for your reference (not parsed).
 - `hostname` (String) Hostname to offer to the client. Defaults to `""`.
+- `mac_address` (String) MAC/Ether address of the client in question. Exactly one of `mac_address` and `client_id` must be set. Defaults to `""`.
+- `next_server` (String) Boot server IPv4 address sent in the BOOTP siaddr field. Defaults to `""`.
 - `options` (Set of String) UUIDs of `opnsense_kea_dhcpv4_option` resources sent to the clients. Defaults to `[]`.
+- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Defaults to `""`.
 
 ### Read-Only
 

@@ -112,6 +112,12 @@ The OPNsense API represents booleans as `"0"`/`"1"` and unset numbers as empty s
 
 Use **`-1` as the sentinel null value** for numeric attributes — never store literal `null` for numbers.
 
+### Adding Fields That Users Already Set Outside Terraform
+
+New attributes normally get a `Default` equal to the OPNsense model default. Exception: when a resource starts managing settings that every existing user has configured in the GUI and a reset would be harmful (e.g. the IP configuration on `opnsense_interfaces_assignment`), make them Optional + Computed **without** `Default`, with `UseStateForUnknown`: unset means "keep what OPNsense has". Updates must then read the object, apply the planned changes and write the full struct back (see `convertAssignmentSchemaToStruct` in `assignment_schema.go`), because opnsense-go sends every struct field and an empty value clears it.
+
+In opnsense-go, new fields that OPNsense marks `Required` with a default are `omitEmpty: true` in the schema YAML, so callers that leave them empty keep OPNsense's value instead of failing validation. Fields returned as lists (`AsList`, `Multiple`, `CSVListField`) must be `SelectedMapList`, or every read of the resource fails to unmarshal.
+
 ### Renamed OPNsense API Fields (dual-key writes)
 When an OPNsense release renames a model field (e.g. 26.1.10 renamed the route model's `disabled` to `enabled`), opnsense-go keeps **both** fields on the struct. In the conversion functions, set both on writes (OPNsense ignores the key it doesn't know, so this works on either side of the rename) and prefer the new field on reads, falling back to the old one when empty:
 

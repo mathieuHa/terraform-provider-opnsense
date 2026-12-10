@@ -1,11 +1,15 @@
 package firewall
 
 import (
+	"context"
 	"regexp"
+	"sort"
 
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/firewall"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
+	"github.com/browningluke/terraform-provider-opnsense/internal/validators"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -14,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -43,12 +48,21 @@ type natResourceModel struct {
 	Log         types.Bool   `tfsdk:"log"`
 	Description types.String `tfsdk:"description"`
 
+	NoXMLRPCSync        types.Bool   `tfsdk:"no_xmlrpc_sync"`
+	PoolOptions         types.String `tfsdk:"pool_options"`
+	SourceHashKey       types.String `tfsdk:"source_hash_key"`
+	StaticPort          types.Bool   `tfsdk:"static_port"`
+	Categories          types.Set    `tfsdk:"categories"`
+	SetLocalTag         types.String `tfsdk:"set_local_tag"`
+	MatchLocalTag       types.String `tfsdk:"match_local_tag"`
+	EndpointIndependent types.Bool   `tfsdk:"endpoint_independent"`
+
 	Id types.String `tfsdk:"id"`
 }
 
 func natResourceSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "Network Address Translation (abbreviated to NAT) is a way to separate external and internal networks (WANs and LANs), and to share an external IP between clients on the internal network.",
+		MarkdownDescription: "Network Address Translation (abbreviated to NAT) is a way to separate external and internal networks (WANs and LANs), and to share an external IP between clients on the internal network. This resource manages outbound (source) NAT rules. Since OPNsense 26.1.11, source NAT rules only take effect when the outbound NAT mode is `manual` or `hybrid` (see `opnsense_firewall_outbound_nat_settings`).",
 
 		Attributes: map[string]schema.Attribute{
 			"enabled": schema.BoolAttribute{
@@ -206,6 +220,70 @@ func natResourceSchema() schema.Schema {
 					stringvalidator.LengthBetween(1, 255),
 				},
 			},
+			"no_xmlrpc_sync": schema.BoolAttribute{
+				MarkdownDescription: "Whether to exclude this item from the HA synchronization process. An already existing item with the same UUID on the synchronization target will not be altered or deleted as long as this is active. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"pool_options": schema.StringAttribute{
+				MarkdownDescription: "Choose how traffic is distributed when multiple translation addresses are used. When nothing is selected (`\"\"`), the current default is round-robin. Only `round-robin` variants are valid when `target.ip` is an alias. Available values: `round-robin`, `round-robin sticky-address`, `random`, `random sticky-address`, `source-hash`, `bitmask`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.OneOf("", "round-robin", "round-robin sticky-address", "random", "random sticky-address", "source-hash", "bitmask"),
+				},
+			},
+			"source_hash_key": schema.StringAttribute{
+				MarkdownDescription: "Optionally specify a key to keep Source Hash mappings stable across ruleset reloads. Enter `0x` followed by 32 hexadecimal digits. Only valid when `pool_options = \"source-hash\"`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^0x[0-9a-fA-F]{32}$`), "must be 0x followed by 32 hexadecimal digits"),
+				},
+			},
+			"static_port": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, prevents the firewall from modifying the source port on TCP and UDP packets. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"categories": schema.SetAttribute{
+				MarkdownDescription: "For grouping purposes, provide the IDs of multiple categories here to organize items. Defaults to `[]`.",
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
+				Validators: []validator.Set{
+					setvalidator.ValueStringsAre(validators.IsUUIDv4()),
+				},
+			},
+			"set_local_tag": schema.StringAttribute{
+				MarkdownDescription: "You can mark a packet matching this rule and use this mark to match on other NAT/filter rules. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(regexp.MustCompile(`^[0-9a-zA-Z.,_\-]{0,512}$`), "must only contain alphanumeric characters, `.`, `,`, `_` or `-`"),
+				},
+			},
+			"match_local_tag": schema.StringAttribute{
+				MarkdownDescription: "Used to specify that packets must already be tagged with the given tag in order to match the rule. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(regexp.MustCompile(`^[0-9a-zA-Z.,_\-]{0,512}$`), "must only contain alphanumeric characters, `.`, `,`, `_` or `-`"),
+				},
+			},
+			"endpoint_independent": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, enables \"full-cone\" NAT behavior by mapping the NAT address and port to the same ones based on their UDP source. Only valid when `protocol = \"UDP\"`. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
 			"id": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "UUID of the resource.",
@@ -219,7 +297,7 @@ func natResourceSchema() schema.Schema {
 
 func natDataSourceSchema() dschema.Schema {
 	return dschema.Schema{
-		MarkdownDescription: "Network Address Translation (abbreviated to NAT) is a way to separate external and internal networks (WANs and LANs), and to share an external IP between clients on the internal network.",
+		MarkdownDescription: "Network Address Translation (abbreviated to NAT) is a way to separate external and internal networks (WANs and LANs), and to share an external IP between clients on the internal network. This data source reads outbound (source) NAT rules. Since OPNsense 26.1.11, source NAT rules only take effect when the outbound NAT mode is `manual` or `hybrid`.",
 
 		Attributes: map[string]dschema.Attribute{
 			"id": dschema.StringAttribute{
@@ -305,11 +383,50 @@ func natDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
 				Computed:            true,
 			},
+			"no_xmlrpc_sync": dschema.BoolAttribute{
+				MarkdownDescription: "Whether this item is excluded from the HA synchronization process.",
+				Computed:            true,
+			},
+			"pool_options": dschema.StringAttribute{
+				MarkdownDescription: "How traffic is distributed when multiple translation addresses are used. An empty value means the current default, round-robin.",
+				Computed:            true,
+			},
+			"source_hash_key": dschema.StringAttribute{
+				MarkdownDescription: "The key that keeps Source Hash mappings stable across ruleset reloads.",
+				Computed:            true,
+			},
+			"static_port": dschema.BoolAttribute{
+				MarkdownDescription: "Whether the firewall is prevented from modifying the source port on TCP and UDP packets.",
+				Computed:            true,
+			},
+			"categories": dschema.SetAttribute{
+				MarkdownDescription: "The IDs of the categories this rule belongs to.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
+			"set_local_tag": dschema.StringAttribute{
+				MarkdownDescription: "The tag packets matching this rule are marked with.",
+				Computed:            true,
+			},
+			"match_local_tag": dschema.StringAttribute{
+				MarkdownDescription: "The tag packets must already carry in order to match the rule.",
+				Computed:            true,
+			},
+			"endpoint_independent": dschema.BoolAttribute{
+				MarkdownDescription: "Whether \"full-cone\" NAT behavior is enabled, mapping the NAT address and port to the same ones based on their UDP source.",
+				Computed:            true,
+			},
 		},
 	}
 }
 
 func convertNATSchemaToStruct(d *natResourceModel) (*firewall.NAT, error) {
+	var categories []string
+	if !d.Categories.IsNull() && !d.Categories.IsUnknown() {
+		d.Categories.ElementsAs(context.Background(), &categories, false)
+		sort.Strings(categories)
+	}
+
 	return &firewall.NAT{
 		Enabled:           tools.BoolToString(d.Enabled.ValueBool()),
 		DisableNAT:        tools.BoolToString(d.DisableNAT.ValueBool()),
@@ -327,6 +444,15 @@ func convertNATSchemaToStruct(d *natResourceModel) (*firewall.NAT, error) {
 		TargetPort:        d.Target.Port.ValueString(),
 		Log:               tools.BoolToString(d.Log.ValueBool()),
 		Description:       d.Description.ValueString(),
+
+		NoXMLRPCSync:             tools.BoolToString(d.NoXMLRPCSync.ValueBool()),
+		PoolOptions:              api.SelectedMap(d.PoolOptions.ValueString()),
+		PoolOptionsSourceHashKey: d.SourceHashKey.ValueString(),
+		StaticNatPort:            tools.BoolToString(d.StaticPort.ValueBool()),
+		Categories:               api.SelectedMapList(categories),
+		Tag:                      d.SetLocalTag.ValueString(),
+		Tagged:                   d.MatchLocalTag.ValueString(),
+		EndpointIndependent:      tools.BoolToString(d.EndpointIndependent.ValueBool()),
 	}, nil
 }
 
@@ -354,5 +480,14 @@ func convertNATStructToSchema(d *firewall.NAT) (*natResourceModel, error) {
 		},
 		Log:         types.BoolValue(tools.StringToBool(d.Log)),
 		Description: tools.StringOrNull(d.Description),
+
+		NoXMLRPCSync:        types.BoolValue(tools.StringToBool(d.NoXMLRPCSync)),
+		PoolOptions:         types.StringValue(d.PoolOptions.String()),
+		SourceHashKey:       types.StringValue(d.PoolOptionsSourceHashKey),
+		StaticPort:          types.BoolValue(tools.StringToBool(d.StaticNatPort)),
+		Categories:          tools.StringSliceToSet(d.Categories),
+		SetLocalTag:         types.StringValue(d.Tag),
+		MatchLocalTag:       types.StringValue(d.Tagged),
+		EndpointIndependent: types.BoolValue(tools.StringToBool(d.EndpointIndependent)),
 	}, nil
 }

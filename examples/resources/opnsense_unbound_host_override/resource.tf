@@ -30,3 +30,13 @@ resource "opnsense_unbound_host_override" "mx_override" {
   mx_priority = 10
   mx_host     = "mail.example.dev"
 }
+
+// 'TXT' record
+resource "opnsense_unbound_host_override" "txt_override" {
+  type     = "TXT"
+  hostname = "_dmarc"
+  domain   = "example.com"
+  txt_data = "v=DMARC1; p=reject"
+  ttl      = 3600
+  add_ptr  = false
+}

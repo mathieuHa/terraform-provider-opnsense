@@ -311,6 +311,7 @@ func convertSubnetSchemaToStruct(d *subnetResourceModel) (*kea.SubnetV4, error) 
 			TftpServerName:    d.TFTPServer.ValueString(),
 			BootFileName:      d.TFTPBootfile.ValueString(),
 		},
+		PingCheck:   "0",
 		Description: d.Description.ValueString(),
 	}, nil
 }

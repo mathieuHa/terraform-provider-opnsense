@@ -31,5 +31,14 @@ resource "opnsense_kea_dhcpv6_subnet" "example" {
     "search.example.com"
   ]
 
+  valid_lifetime = 7200
+
+  ddns_forward_zone  = "lan.example.com."
+  ddns_reverse_zone  = "8.b.d.0.1.0.0.2.ip6.arpa."
+  ddns_dns_server    = "2001:db8::53"
+  ddns_key_name      = "kea-key"
+  ddns_key_secret    = "c2VjcmV0LWtleQ=="
+  ddns_key_algorithm = "hmac-sha256"
+
   description = "EXAMPLE IPv6 Subnet"
 }

@@ -58,6 +58,18 @@ func (r *aliasResource) ConfigValidators(ctx context.Context) []resource.ConfigV
 			path.MatchRoot("type"),
 			[]string{"asn", "geoip", "external"},
 		),
+		// auth_type only applies to alias types that download content from a URL.
+		validators.RequiresStringEqualsOneOf(
+			path.MatchRoot("auth_type"),
+			path.MatchRoot("type"),
+			[]string{"url", "urltable", "urljson", "host"},
+		),
+		// expire only applies to external aliases.
+		validators.RequiresStringEqualsOneOf(
+			path.MatchRoot("expire"),
+			path.MatchRoot("type"),
+			[]string{"external"},
+		),
 	}
 }
 

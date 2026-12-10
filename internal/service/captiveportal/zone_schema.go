@@ -1,11 +1,17 @@
 package captiveportal
 
 import (
+	"context"
+	"fmt"
+	"regexp"
+	"strconv"
+
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/captiveportal"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -38,6 +44,8 @@ type zoneResourceModel struct {
 	ExtendedPreAuthData      types.Bool   `tfsdk:"extended_pre_auth_data"`
 	Template                 types.String `tfsdk:"template"`
 	Description              types.String `tfsdk:"description"`
+	CorsPolicy               types.String `tfsdk:"cors_policy"`
+	CorsOrigins              types.Set    `tfsdk:"cors_origins"`
 
 	Id types.String `tfsdk:"id"`
 }
@@ -130,6 +138,21 @@ func zoneResourceSchema() schema.Schema {
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
 			},
+			"cors_policy": schema.StringAttribute{
+				MarkdownDescription: "Which browser origins may read responses from the Captive Portal Access API: `same_origin`, `listed` (the origins in `cors_origins`) or `any`. Same-origin access and clients that do not send an Origin header are unaffected. Defaults to `any`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString("any"),
+				Validators:          []validator.String{stringvalidator.OneOf("same_origin", "listed", "any")},
+			},
+			"cors_origins": schema.SetAttribute{
+				MarkdownDescription: "Origins allowed when `cors_policy` is `listed`, e.g. `[\"https://login.example.com\"]`. Only the scheme (`http` or `https`), lowercase hostname and optional port, in the form OPNsense stores: no path or trailing slash, and no default port (80 for http, 443 for https). Defaults to `[]`.",
+				ElementType:         types.StringType,
+				Optional:            true,
+				Computed:            true,
+				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
+				Validators:          []validator.Set{setvalidator.ValueStringsAre(corsOriginValidator{})},
+			},
 			"allowed_addresses": schema.SetAttribute{
 				MarkdownDescription: "Addresses or networks that bypass the portal. Defaults to `[]`.",
 				ElementType:         types.StringType,
@@ -193,6 +216,8 @@ func zoneDataSourceSchema() dschema.Schema {
 			"concurrent_logins":           dschema.BoolAttribute{MarkdownDescription: "Allow the same user to be logged in from several devices.", Computed: true},
 			"certificate":                 dschema.StringAttribute{MarkdownDescription: "Reference ID of the certificate used to serve the portal over HTTPS, empty for HTTP.", Computed: true},
 			"server_name":                 dschema.StringAttribute{MarkdownDescription: "Host name the portal redirects to, needed when using a certificate.", Computed: true},
+			"cors_policy":                 dschema.StringAttribute{MarkdownDescription: "Which browser origins may read responses from the Captive Portal Access API: `same_origin`, `listed` (the origins in `cors_origins`) or `any`.", Computed: true},
+			"cors_origins":                dschema.SetAttribute{MarkdownDescription: "Origins allowed when `cors_policy` is `listed`.", Computed: true, ElementType: types.StringType},
 			"allowed_addresses":           dschema.SetAttribute{MarkdownDescription: "Addresses or networks that bypass the portal.", Computed: true, ElementType: types.StringType},
 			"allowed_mac_addresses":       dschema.SetAttribute{MarkdownDescription: "MAC addresses that bypass the portal.", Computed: true, ElementType: types.StringType},
 			"extended_pre_auth_data":      dschema.BoolAttribute{MarkdownDescription: "Make the client IP and MAC available to the login page.", Computed: true},
@@ -227,6 +252,8 @@ func convertZoneSchemaToStruct(d *zoneResourceModel) (*captiveportal.Zone, error
 		ExtendedPreAuthData:      tools.BoolToString(d.ExtendedPreAuthData.ValueBool()),
 		Template:                 api.SelectedMap(d.Template.ValueString()),
 		Description:              d.Description.ValueString(),
+		CorsPolicy:               api.SelectedMap(d.CorsPolicy.ValueString()),
+		CorsOrigins:              api.SelectedMapList(setToSlice(d.CorsOrigins)),
 	}, nil
 }
 
@@ -250,6 +277,8 @@ func convertZoneStructToSchema(d *captiveportal.Zone) (*zoneResourceModel, error
 		ExtendedPreAuthData:      types.BoolValue(tools.StringToBool(d.ExtendedPreAuthData)),
 		Template:                 types.StringValue(d.Template.String()),
 		Description:              types.StringValue(d.Description),
+		CorsPolicy:               types.StringValue(d.CorsPolicy.String()),
+		CorsOrigins:              tools.StringSliceToSet(d.CorsOrigins),
 	}, nil
 }
 
@@ -259,4 +288,37 @@ func setToSlice(s types.Set) []string {
 		return []string{}
 	}
 	return out
+}
+
+var corsOriginRegexp = regexp.MustCompile(`^(http|https)://([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*|\[[0-9a-f:.]+\])(:([1-9][0-9]{0,4}))?$`)
+
+// validCorsOrigin reports whether s is an HTTP origin in the canonical form OPNsense stores (OriginField::normalizeOrigin).
+func validCorsOrigin(s string) bool {
+	m := corsOriginRegexp.FindStringSubmatch(s)
+	if m == nil {
+		return false
+	}
+	if m[7] == "" {
+		return true
+	}
+	port, _ := strconv.Atoi(m[7])
+	return port <= 65535 && !(m[1] == "http" && port == 80) && !(m[1] == "https" && port == 443)
+}
+
+type corsOriginValidator struct{}
+
+func (v corsOriginValidator) Description(ctx context.Context) string {
+	return "value must be a lowercase http(s) origin (scheme://host[:port]) without path or default port"
+}
+
+func (v corsOriginValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v corsOriginValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() || validCorsOrigin(req.ConfigValue.ValueString()) {
+		return
+	}
+	resp.Diagnostics.AddAttributeError(req.Path, "Invalid CORS origin",
+		fmt.Sprintf("%q is not an origin in the form OPNsense stores: use a lowercase http or https scheme and hostname with an optional port, without path or trailing slash, and omit the default port (80 for http, 443 for https), e.g. \"https://login.example.com\".", req.ConfigValue.ValueString()))
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/errs"
 	"github.com/browningluke/opnsense-go/pkg/opnsense"
+	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -18,6 +19,7 @@ import (
 var _ resource.Resource = &dhcpv4SubnetResource{}
 var _ resource.ResourceWithConfigure = &dhcpv4SubnetResource{}
 var _ resource.ResourceWithImportState = &dhcpv4SubnetResource{}
+var _ resource.ResourceWithConfigValidators = &dhcpv4SubnetResource{}
 
 func newDhcpv4SubnetResource() resource.Resource {
 	return &dhcpv4SubnetResource{}
@@ -34,6 +36,12 @@ func (r *dhcpv4SubnetResource) Metadata(ctx context.Context, req resource.Metada
 
 func (r *dhcpv4SubnetResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = dhcpv4SubnetResourceSchema()
+}
+
+func (r *dhcpv4SubnetResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{
+		resourcevalidator.RequiredTogether(path.MatchRoot("match_code"), path.MatchRoot("match_encoding"), path.MatchRoot("match_data")),
+	}
 }
 
 func (r *dhcpv4SubnetResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

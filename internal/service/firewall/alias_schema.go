@@ -6,6 +6,7 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/firewall"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -13,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/float64default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -36,6 +38,11 @@ type aliasResourceModel struct {
 
 	UpdateFreq     types.Float64 `tfsdk:"update_freq"`
 	PathExpression types.String  `tfsdk:"path_expression"`
+
+	AuthType types.String `tfsdk:"auth_type"`
+	Username types.String `tfsdk:"username"`
+	Password types.String `tfsdk:"password"`
+	Expire   types.Int64  `tfsdk:"expire"`
 
 	Statistics  types.Bool   `tfsdk:"stats"`
 	Description types.String `tfsdk:"description"`
@@ -112,6 +119,37 @@ func aliasResourceSchema() schema.Schema {
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
 			},
+			"auth_type": schema.StringAttribute{
+				MarkdownDescription: "If the remote server enforces authorization, you can specify the authorization type here. `Basic` requires `username` and `password`, `Bearer` requires the API token in `password`, `Header` requires the HTTP header name in `username` and its value in `password`. Only applies when `type` is `url`, `urltable`, `urljson` or `host`. Available values: `Basic`, `Bearer`, `Header`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.OneOf("", "Basic", "Bearer", "Header"),
+				},
+			},
+			"username": schema.StringAttribute{
+				MarkdownDescription: "The username (`auth_type = \"Basic\"`) or HTTP header name (`auth_type = \"Header\"`) used to authenticate against the remote server. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"password": schema.StringAttribute{
+				MarkdownDescription: "The password (`auth_type = \"Basic\"`), API token (`auth_type = \"Bearer\"`) or HTTP header value (`auth_type = \"Header\"`) used to authenticate against the remote server. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Sensitive:           true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"expire": schema.Int64Attribute{
+				MarkdownDescription: "Time in seconds after which addresses are purged from the alias when not being used. Only applies when `type = \"external\"`. Set to `-1` to never expire. Defaults to `-1`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             int64default.StaticInt64(-1),
+				Validators: []validator.Int64{
+					int64validator.Any(int64validator.OneOf(-1), int64validator.Between(60, 999999999)),
+				},
+			},
 			"stats": schema.BoolAttribute{
 				MarkdownDescription: "Whether to maintain a set of counters for each table entry.",
 				Optional:            true,
@@ -181,6 +219,23 @@ func aliasDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "A `jq` expression to extract IP addresses from the downloaded JSON. Only applies (and must be set) when `type = \"urljson\"`.",
 				Computed:            true,
 			},
+			"auth_type": dschema.StringAttribute{
+				MarkdownDescription: "The authorization type used against the remote server (`Basic`, `Bearer` or `Header`).",
+				Computed:            true,
+			},
+			"username": dschema.StringAttribute{
+				MarkdownDescription: "The username (`Basic`) or HTTP header name (`Header`) used to authenticate against the remote server.",
+				Computed:            true,
+			},
+			"password": dschema.StringAttribute{
+				MarkdownDescription: "The password (`Basic`), API token (`Bearer`) or HTTP header value (`Header`) used to authenticate against the remote server.",
+				Computed:            true,
+				Sensitive:           true,
+			},
+			"expire": dschema.Int64Attribute{
+				MarkdownDescription: "Time in seconds after which addresses are purged from the alias when not being used (`-1` when unset).",
+				Computed:            true,
+			},
 			"stats": dschema.BoolAttribute{
 				MarkdownDescription: "Whether to maintain a set of counters for each table entry.",
 				Computed:            true,
@@ -220,6 +275,10 @@ func convertAliasSchemaToStruct(d *aliasResourceModel) (*firewall.Alias, error) 
 		PathExpression: d.PathExpression.ValueString(),
 		Statistics:     tools.BoolToString(d.Statistics.ValueBool()),
 		Description:    d.Description.ValueString(),
+		AuthType:       api.SelectedMap(d.AuthType.ValueString()),
+		Username:       d.Username.ValueString(),
+		Password:       d.Password.ValueString(),
+		Expire:         tools.Int64ToStringNegative(d.Expire.ValueInt64()),
 	}, nil
 }
 
@@ -236,6 +295,10 @@ func convertAliasStructToSchema(d *firewall.Alias) (*aliasResourceModel, error) 
 		PathExpression: types.StringValue(d.PathExpression),
 		Statistics:     types.BoolValue(tools.StringToBool(d.Statistics)),
 		Description:    tools.StringOrNull(d.Description),
+		AuthType:       types.StringValue(d.AuthType.String()),
+		Username:       types.StringValue(d.Username),
+		Password:       types.StringValue(d.Password),
+		Expire:         types.Int64Value(tools.StringToInt64(d.Expire)),
 	}
 
 	if aliasTypeSupportsIPProtocol(d.Type.String()) {

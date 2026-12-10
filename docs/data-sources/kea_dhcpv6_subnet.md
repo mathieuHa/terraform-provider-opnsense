@@ -27,11 +27,26 @@ data "opnsense_kea_dhcpv6_subnet" "example" {
 ### Read-Only
 
 - `allocator` (String) Address allocator in use.
+- `auto_collect` (Boolean) Whether option data such as DNS servers is collected automatically.
+- `ddns_conflict_resolution_mode` (String) How DDNS conflicts with DHCID records are handled; empty for `check-with-dhcid`.
+- `ddns_dns_port` (Number) Port of the authoritative DNS server, `-1` for the default (53).
+- `ddns_dns_server` (String) Authoritative DNS server receiving dynamic updates.
+- `ddns_forward_zone` (String) DNS zone where DHCP clients are registered.
+- `ddns_key_algorithm` (String) Algorithm used for TSIG authentication.
+- `ddns_key_name` (String) TSIG key name used for secure DNS updates.
+- `ddns_key_secret` (String, Sensitive) Base64 encoded TSIG key secret.
+- `ddns_override_client_update` (Boolean) Whether the client's delegation requests are ignored.
+- `ddns_override_no_update` (Boolean) Whether the client's wish for no DDNS updates is ignored.
+- `ddns_qualifying_suffix` (String) Suffix appended to the host name a client sends in option 81.
+- `ddns_reverse_zone` (String) Full reverse DNS zone receiving PTR updates.
+- `ddns_update_on_renew` (Boolean) Whether DNS information is updated on every lease renewal.
 - `description` (String) Optional description.
 - `dns_servers` (Set of String) DNS servers offered.
 - `domain_search` (Set of String) Domain search list.
+- `dynamic_prefix` (Boolean) Whether the subnet and pools are generated from the identity association prefix allocated to the interface.
 - `interface` (String) Interface to listen on.
 - `options` (Set of String) UUIDs of the custom options sent to the clients.
 - `pd_allocator` (String) Prefix delegation allocator in use.
 - `pools` (Set of String) Set of address pools.
 - `subnet` (String) IPv6 Subnet.
+- `valid_lifetime` (Number) Valid lifetime in seconds for this subnet scope, `-1` for the server default.

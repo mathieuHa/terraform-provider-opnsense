@@ -18,15 +18,19 @@ Aliases are named lists of networks, hosts or ports that can be used as one enti
 
 ### Read-Only
 
+- `auth_type` (String) The authorization type used against the remote server (`Basic`, `Bearer` or `Header`).
 - `categories` (Set of String) Set of category IDs to apply.
 - `content` (Set of String) The content of the alias. Enter ISO 3166-1 country codes when `type = "geoip"` (e.g. `["CA", "FR"]`). Enter `__<int>_network`, or alias when `type = "networkgroup"` (e.g. `["__wan_network", "otheralias"]`). Enter OpenVPN group when `type = "authgroup"` (e.g. `["admins"]`). Set to `[]` when `type = "external"`.
 - `description` (String) Optional description here for your reference (not parsed).
 - `enabled` (Boolean) Enable this firewall alias.
+- `expire` (Number) Time in seconds after which addresses are purged from the alias when not being used (`-1` when unset).
 - `interface` (String) Choose on which interface this alias applies. Only applies (and must be set) when `type = "dynipv6host"`.
 - `ip_protocol` (Set of String) Select the Internet Protocol version this alias applies to. Available values: `IPv4`, `IPv6`. Only applies when `type = "asn"`, `type = "geoip"`, or `type = "external"`.
 - `name` (String) The name must start with a letter or single underscore, be less than 32 characters and only consist of alphanumeric characters or underscores. Aliases can be nested using this name.
+- `password` (String, Sensitive) The password (`Basic`), API token (`Bearer`) or HTTP header value (`Header`) used to authenticate against the remote server.
 - `path_expression` (String) A `jq` expression to extract IP addresses from the downloaded JSON. Only applies (and must be set) when `type = "urljson"`.
 - `stats` (Boolean) Whether to maintain a set of counters for each table entry.
 - `type` (String) The type of alias.
 - `update_freq` (Number) The frequency that the list will be refreshed, in days (e.g. for 30 hours, enter `1.25`). Only applies (and must be set) when `type = "urltable"`.
+- `username` (String) The username (`Basic`) or HTTP header name (`Header`) used to authenticate against the remote server.
 

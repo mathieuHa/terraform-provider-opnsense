@@ -28,6 +28,8 @@ Captive portal zones (**Services ▸ Captive Portal ▸ Administration**). Inter
 - `auth_servers` (Set of String) Authentication servers, e.g. `["Local Database"]`. Empty lets everyone in after clicking through.
 - `certificate` (String) Reference ID of the certificate used to serve the portal over HTTPS, empty for HTTP.
 - `concurrent_logins` (Boolean) Allow the same user to be logged in from several devices.
+- `cors_origins` (Set of String) Origins allowed when `cors_policy` is `listed`.
+- `cors_policy` (String) Which browser origins may read responses from the Captive Portal Access API: `same_origin`, `listed` (the origins in `cors_origins`) or `any`.
 - `description` (String) Description of the zone.
 - `disable_rules` (Boolean) Do not add the automatic firewall rules for the portal; write them yourself.
 - `enabled` (Boolean) Whether the zone is active.

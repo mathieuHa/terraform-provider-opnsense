@@ -2,6 +2,7 @@ package kea_test
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/browningluke/terraform-provider-opnsense/internal/acctest"
@@ -57,7 +58,28 @@ func TestAccKeaDhcpv4SubnetResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "pools.#", "1"),
 					resource.TestCheckTypeSetElemAttr("opnsense_kea_dhcpv4_subnet.test", "pools.*", "192.168.200.100 - 192.168.200.150"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "description", "Test Kea DHCPv4 Subnet Updated"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "interface", ""),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ping_check", "false"),
 				),
+			},
+			// Update the BOOTP, interface and match attributes
+			{
+				Config: testAccDhcpv4SubnetResourceConfigBootp(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "interface", "wan"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "match_code", "60"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "match_encoding", "string"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "match_data", "PXEClient"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "next_server", "192.168.200.2"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "server_hostname", "boot.example.com"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "boot_file_name", "pxelinux.0"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ping_check", "true"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_kea_dhcpv4_subnet.test",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			// Delete testing automatically occurs in TestCase
 		},
@@ -75,6 +97,25 @@ resource "opnsense_kea_dhcpv4_subnet" "test" {
   description  = %[6]q
 }
 `, subnet, pool, autoCollect, router, dns, description)
+}
+
+func testAccDhcpv4SubnetResourceConfigBootp() string {
+	return `
+resource "opnsense_kea_dhcpv4_subnet" "test" {
+  subnet          = "192.168.200.0/24"
+  pools           = ["192.168.200.100 - 192.168.200.150"]
+  auto_collect    = false
+  description     = "Test Kea DHCPv4 Subnet Updated"
+  interface       = "wan"
+  match_code      = "60"
+  match_encoding  = "string"
+  match_data      = "PXEClient"
+  next_server     = "192.168.200.2"
+  server_hostname = "boot.example.com"
+  boot_file_name  = "pxelinux.0"
+  ping_check      = true
+}
+`
 }
 
 func TestAccKeaDhcpv4SubnetStaticRoutes(t *testing.T) {
@@ -105,4 +146,23 @@ resource "opnsense_kea_dhcpv4_subnet" "test" {
 			},
 		},
 	})
+}
+
+func TestAccKeaDhcpv4SubnetResource_InterfaceNeedsMatchCode(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: testAccKeaDhcpv4SubnetInterfaceConfig(`"wan"`), PlanOnly: true, ExpectError: regexp.MustCompile(`Missing match_code`)},
+			{Config: testAccKeaDhcpv4SubnetInterfaceConfig(`""`), PlanOnly: true, ExpectNonEmptyPlan: true},
+		},
+	})
+}
+
+func testAccKeaDhcpv4SubnetInterfaceConfig(iface string) string {
+	return fmt.Sprintf(`
+resource "opnsense_kea_dhcpv4_subnet" "test" {
+  subnet    = "192.168.201.0/24"
+  interface = %s
+}`, iface)
 }

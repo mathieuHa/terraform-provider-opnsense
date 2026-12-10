@@ -14,13 +14,14 @@ func TestAccOpenvpnInstanceResource(t *testing.T) {
 		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccInstanceResourceConfig(7001, "acctest-server", "10.99.97.0/24", 11951),
+				Config: testAccInstanceResourceConfig(7001, "acctest-server", "10.99.97.0/24", 11951, 3),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "description", "acctest-server"),
 					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "role", "server"),
 					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "server", "10.99.97.0/24"),
 					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "port", "11951"),
 					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "vpn_id", "7001"),
+					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "verb", "3"),
 					resource.TestCheckResourceAttrSet("opnsense_openvpn_instance.test", "id"),
 				),
 			},
@@ -30,17 +31,23 @@ func TestAccOpenvpnInstanceResource(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccInstanceResourceConfig(7001, "acctest-server-upd", "10.99.97.0/24", 11952),
+				Config: testAccInstanceResourceConfig(7001, "acctest-server-upd", "10.99.97.0/24", 11952, 11),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "description", "acctest-server-upd"),
 					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "port", "11952"),
+					resource.TestCheckResourceAttr("opnsense_openvpn_instance.test", "verb", "11"),
 				),
+			},
+			{
+				ResourceName:      "opnsense_openvpn_instance.test",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 		},
 	})
 }
 
-func testAccInstanceResourceConfig(vpnID int, description, server string, port int) string {
+func testAccInstanceResourceConfig(vpnID int, description, server string, port, verb int) string {
 	return fmt.Sprintf(`
 resource "opnsense_openvpn_instance" "test" {
   vpn_id                  = %[1]d
@@ -54,6 +61,7 @@ resource "opnsense_openvpn_instance" "test" {
   verify_client_cert      = "none"
   username_as_common_name = true
   auth_mode               = ["Local Database"]
+  verb                    = "%[5]d"
 }
-`, vpnID, description, server, port)
+`, vpnID, description, server, port, verb)
 }

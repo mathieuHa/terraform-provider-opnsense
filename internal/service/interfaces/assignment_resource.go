@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/errs"
@@ -17,6 +19,7 @@ import (
 var _ resource.Resource = &assignmentResource{}
 var _ resource.ResourceWithConfigure = &assignmentResource{}
 var _ resource.ResourceWithImportState = &assignmentResource{}
+var _ resource.ResourceWithValidateConfig = &assignmentResource{}
 
 func newAssignmentResource() resource.Resource {
 	return &assignmentResource{}
@@ -32,6 +35,44 @@ func (r *assignmentResource) Metadata(ctx context.Context, req resource.Metadata
 
 func (r *assignmentResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = assignmentResourceSchema()
+}
+
+// ValidateConfig rejects values OPNsense drops for the configured type, which would otherwise read back differently.
+func (r *assignmentResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var data assignmentResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	known := func(v interface {
+		IsNull() bool
+		IsUnknown() bool
+	}) bool {
+		return !v.IsNull() && !v.IsUnknown()
+	}
+
+	requireType := func(attr string, value types.String, typeAttr string, typeValue types.String, allowed ...string) {
+		if !known(value) || value.ValueString() == "" || !known(typeValue) {
+			return
+		}
+		if !slices.Contains(allowed, typeValue.ValueString()) {
+			resp.Diagnostics.AddAttributeError(path.Root(attr), "Invalid Attribute Combination",
+				fmt.Sprintf("%s is only kept by OPNsense when %s is %s.", attr, typeAttr, strings.Join(allowed, " or ")))
+		}
+	}
+	requireType("ipv4_address", data.IPv4Address, "ipv4_type", data.IPv4Type, "staticv4")
+	requireType("ipv6_address", data.IPv6Address, "ipv6_type", data.IPv6Type, "staticv6")
+	requireType("ipv6_track_interface", data.IPv6TrackInterface, "ipv6_type", data.IPv6Type, "track6", "idassoc6")
+	if known(data.IPv4Type) && data.IPv4Type.ValueString() == "staticv4" && known(data.IPv4Address) && data.IPv4Address.ValueString() == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("ipv4_address"), "Missing Attribute Value", "ipv4_address is required when ipv4_type is staticv4.")
+	}
+	if known(data.IPv6Type) && data.IPv6Type.ValueString() == "staticv6" && known(data.IPv6Address) && data.IPv6Address.ValueString() == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("ipv6_address"), "Missing Attribute Value", "ipv6_address is required when ipv6_type is staticv6.")
+	}
+	if known(data.DHCP6PrefixDelegationSize) && data.DHCP6PrefixDelegationSize.ValueInt64() != 64 && known(data.IPv6Type) && data.IPv6Type.ValueString() != "dhcp6" {
+		resp.Diagnostics.AddAttributeError(path.Root("dhcp6_prefix_delegation_size"), "Invalid Attribute Combination",
+			"dhcp6_prefix_delegation_size is only kept by OPNsense when ipv6_type is dhcp6.")
+	}
 }
 
 func (r *assignmentResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

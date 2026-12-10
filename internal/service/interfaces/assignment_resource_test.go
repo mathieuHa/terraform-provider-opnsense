@@ -144,3 +144,61 @@ resource "opnsense_interfaces_assignment" "test" {
 %s}
 `, attributes)
 }
+
+func TestAccInterfacesAssignmentResource_InterfaceSettings(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.OptionPreCheck(t, "/interfaces/assignment/get_item", "interface", "type4", "staticv4") },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccAssignmentIPConfig(`
+  mtu       = 1400
+  ipv6_type = "dhcp6"
+  dhcp6_prefix_delegation_size = 56
+  dhcp6_send_prefix_hint       = true
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "mtu", "1400"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "mss", "-1"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "dhcp6_prefix_delegation_size", "56"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "dhcp6_send_prefix_hint", "true"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "vlan_hardware_filtering", "enabled"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "dhcp_reject_from.#", "0"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_interfaces_assignment.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			// mtu is left out and kept; OPNsense resets the prefix length of a type other than dhcp6
+			{
+				Config: testAccAssignmentIPConfig(`
+  ipv6_type                   = ""
+  override_hardware_settings  = true
+  disable_checksum_offloading = true
+  vlan_hardware_filtering     = "default"
+  mss                         = 1360
+  dhcp_reject_from            = ["192.0.2.10", "192.0.2.11"]
+  ipv6_track_prefix_id        = "0x9"
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "mtu", "1400"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "dhcp6_prefix_delegation_size", "64"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "override_hardware_settings", "true"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "disable_checksum_offloading", "true"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "vlan_hardware_filtering", "default"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "mss", "1360"),
+					resource.TestCheckTypeSetElemAttr("opnsense_interfaces_assignment.test", "dhcp_reject_from.*", "192.0.2.11"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "dhcp_reject_from.#", "2"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "ipv6_track_prefix_id", "0x9"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_interfaces_assignment.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}

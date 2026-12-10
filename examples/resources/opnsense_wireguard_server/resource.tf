@@ -40,4 +40,9 @@ resource "opnsense_wireguard_server" "example0" {
   peers = [
     opnsense_wireguard_client.example0.id
   ]
+
+  // Defaults offered by the OPNsense peer generator
+  peer_endpoint    = "vpn.example.com:51820"
+  peer_dns         = "10.10.0.1"
+  peer_allowed_ips = "10.10.0.0/24"
 }

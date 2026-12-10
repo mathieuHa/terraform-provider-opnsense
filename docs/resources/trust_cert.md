@@ -53,7 +53,7 @@ resource "opnsense_trust_cert" "web" {
 - `city` (String)
 - `common_name` (String) Common name (CN) for the certificate. Required unless the certificate is imported.
 - `country` (String) ISO 3166-1 alpha-2 country code (e.g. `US`, `CA`, `DE`). Defaults to the OPNsense default, `NL`.
-- `crt` (String) Base64-encoded PEM certificate body. Required when `action` is `import`. Computed when `action` is `internal`.
+- `crt` (String) Base64-encoded PEM certificate body. Required when `action` is `import`. Computed when `action` is `internal`. Since OPNsense 26.7.8 it must hold a single certificate: import intermediate CAs separately with `opnsense_trust_ca`.
 - `csr` (String) Base64-encoded PEM Certificate Signing Request. Required when `action` is `sign_csr` or `import_csr`.
 - `description` (String) Optional description for this certificate.
 - `digest` (String) Digest algorithm: `sha224`, `sha256` (default), `sha384`, `sha512`. Defaults to `sha256`.

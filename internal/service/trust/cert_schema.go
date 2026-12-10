@@ -85,7 +85,7 @@ func certResourceSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured(), stringplanmodifier.UseStateForUnknown()},
 			},
 			"crt": schema.StringAttribute{
-				MarkdownDescription: "Base64-encoded PEM certificate body. Required when `action` is `import`. Computed when `action` is `internal`.",
+				MarkdownDescription: "Base64-encoded PEM certificate body. Required when `action` is `import`. Computed when `action` is `internal`. Since OPNsense 26.7.8 it must hold a single certificate: import intermediate CAs separately with `opnsense_trust_ca`.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.String{

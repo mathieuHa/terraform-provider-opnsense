@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 )
 
@@ -20,5 +21,12 @@ func DataSources(ctx context.Context) []func() datasource.DataSource {
 		newClientDataSource,
 		newServerDataSource,
 		newSettingsDataSource,
+	}
+}
+
+func EphemeralResources(ctx context.Context) []func() ephemeral.EphemeralResource {
+	return []func() ephemeral.EphemeralResource{
+		newGenerateKeyPairEphemeral,
+		newGeneratePSKEphemeral,
 	}
 }

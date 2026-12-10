@@ -7,11 +7,15 @@ import (
 
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/ipsec"
+	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -30,6 +34,7 @@ type childResourceModel struct {
 	RemoteNetworks  types.Set    `tfsdk:"remote_networks"`
 	RequestID       types.String `tfsdk:"request_id"`
 	RekeyTime       types.String `tfsdk:"rekey_time"`
+	ReplayWindow    types.Int64  `tfsdk:"replay_window"`
 	Description     types.String `tfsdk:"description"`
 
 	Id types.String `tfsdk:"id"`
@@ -113,8 +118,17 @@ func childResourceSchema() schema.Schema {
 				Computed:            true,
 				Default:             stringdefault.StaticString("3600"),
 			},
+			"replay_window": schema.Int64Attribute{
+				MarkdownDescription: "IPsec replay window size for this child SA (`0` to `32`). Set to `0` to disable IPsec replay protection, or `-1` to use the strongSwan default. Defaults to `-1`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             int64default.StaticInt64(-1),
+				Validators: []validator.Int64{
+					int64validator.Between(-1, 32),
+				},
+			},
 			"description": schema.StringAttribute{
-				MarkdownDescription: "Optional description for the PSK.",
+				MarkdownDescription: "Optional description for the child SA. Defaults to `\"\"`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
@@ -194,8 +208,12 @@ func childDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Rekey time for the Child Resource in seconds.",
 				Computed:            true,
 			},
+			"replay_window": dschema.Int64Attribute{
+				MarkdownDescription: "IPsec replay window size for this child SA. `0` disables IPsec replay protection, `-1` means the strongSwan default is used.",
+				Computed:            true,
+			},
 			"description": dschema.StringAttribute{
-				MarkdownDescription: "Optional description for the PSK.",
+				MarkdownDescription: "Optional description for the child SA.",
 				Computed:            true,
 			},
 		},
@@ -230,6 +248,7 @@ func convertChildSchemaToStruct(d *childResourceModel) (*ipsec.IPsecChild, error
 		RemoteNetworks:  api.SelectedMapList(remoteNetworksList),
 		RequestID:       d.RequestID.ValueString(),
 		RekeyTime:       d.RekeyTime.ValueString(),
+		ReplayWindow:    tools.Int64ToStringNegative(d.ReplayWindow.ValueInt64()),
 		Description:     d.Description.ValueString(),
 	}, nil
 }
@@ -266,6 +285,7 @@ func convertChildStructToSchema(d *ipsec.IPsecChild) (*childResourceModel, error
 		RemoteNetworks:  remoteNetworks,
 		RequestID:       types.StringValue(d.RequestID),
 		RekeyTime:       types.StringValue(d.RekeyTime),
+		ReplayWindow:    types.Int64Value(tools.StringToInt64(d.ReplayWindow)),
 		Description:     types.StringValue(d.Description),
 		Id:              types.StringValue(""), // ID will be set after creation
 	}, nil

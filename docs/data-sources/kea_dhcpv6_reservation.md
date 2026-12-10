@@ -30,6 +30,8 @@ data "opnsense_kea_dhcpv6_reservation" "example" {
 - `domain_search` (Set of String) Domain search list.
 - `duid` (String) DHCP Unique Identifier (DUID) of the client.
 - `hostname` (String) Hostname to offer to the client.
+- `hw_address` (String) MAC/Ether address of the client.
 - `ip_address` (String) IPv6 address to offer to the client.
 - `options` (Set of String) UUIDs of the custom options sent to the clients.
+- `prefix` (String) Prefix offered to the client.
 - `subnet_id` (String) Subnet ID the reservation belongs to.

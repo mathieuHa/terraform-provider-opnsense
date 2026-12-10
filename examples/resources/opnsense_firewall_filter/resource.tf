@@ -142,7 +142,8 @@ resource "opnsense_firewall_filter" "comprehensive" {
       "rst",
     ]
 
-    schedule = ""
+    schedule  = ""
+    divert_to = "8000" # Intrusion Detection
   }
 
   stateful_firewall = {
@@ -169,6 +170,15 @@ resource "opnsense_firewall_filter" "comprehensive" {
 
     overload_table = ""
     no_pfsync      = false
+
+    udp_first    = 60
+    udp_single   = 30
+    udp_multiple = 120
+  }
+
+  rate_limiting = {
+    packets = 1000
+    seconds = 60
   }
 
   traffic_shaping = {
@@ -192,5 +202,37 @@ resource "opnsense_firewall_filter" "comprehensive" {
   internal_tagging = {
     set_local   = "webtraffic"
     match_local = ""
+  }
+}
+
+# Example 6: Zone rule, only match traffic leaving WAN that was received on the LAN
+resource "opnsense_firewall_filter" "lan_to_wan_zone" {
+  description = "Allow LAN to WAN"
+
+  interface = {
+    interface   = ["wan"]
+    received_on = ["lan"]
+  }
+
+  filter = {
+    action        = "pass"
+    direction     = "out"
+    protocol      = "TCP"
+    tcp_flags_any = true
+  }
+}
+
+# Example 7: Allow ICMPv6 echo request and reply (type codes 128 and 129)
+resource "opnsense_firewall_filter" "icmpv6_echo" {
+  interface = {
+    interface = ["lan"]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    icmp6_type  = ["128", "129"]
   }
 }

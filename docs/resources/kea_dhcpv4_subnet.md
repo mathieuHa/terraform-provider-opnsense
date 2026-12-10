@@ -75,6 +75,11 @@ resource "opnsense_kea_dhcpv4_subnet" "example" {
   tftp_server   = "tftp.example.com"
   tftp_bootfile = "bootfile.txt"
 
+  server_hostname = "boot.example.com"
+  boot_file_name  = "pxelinux.0"
+
+  ping_check = true
+
   description = "EXAMPLE"
 }
 ```
@@ -90,6 +95,7 @@ resource "opnsense_kea_dhcpv4_subnet" "example" {
 
 - `allocator` (String) Address allocator: empty for the default, `iterative`, `random` or `flq` (free lease queue). Defaults to `""`.
 - `auto_collect` (Boolean) Automatically update option data from the GUI for relevant attributes. When set, values for `routers`, `dns_servers` and `ntp_servers` will be ignored. Defaults to `true`.
+- `boot_file_name` (String) Boot filename sent in the BOOTP file field (maximum 127 bytes). Unlike `tftp_bootfile` (option 67), this sets the fixed BOOTP header field. Defaults to `""`.
 - `ddns_conflict_resolution_mode` (String) Conflict resolution: empty for `check-with-dhcid`, `no-check-with-dhcid`, `check-exists-with-dhcid` or `no-check-without-dhcid`. Defaults to `""`.
 - `ddns_dns_port` (Number) Port of the DNS server, `-1` for 53. Defaults to `-1`.
 - `ddns_dns_server` (String) Address of the DNS server that receives the updates. Defaults to `""`.
@@ -106,12 +112,18 @@ resource "opnsense_kea_dhcpv4_subnet" "example" {
 - `dns_servers` (Set of String) DNS servers to offer to the clients. Defaults to `[]`.
 - `domain_name` (String) Domain name to offer to the client, set to this firewall's domain name when left empty. Defaults to `""`.
 - `domain_search` (Set of String) Set of Domain Names to be used by the client to locate not-fully-qualified domain names. Defaults to `[]`.
+- `interface` (String) Bind this subnet to an interface (e.g. `lan`). It must be one of the interfaces selected in the Kea DHCPv4 settings. Subnets selecting the same interface are grouped into a shared network. Requires `match_code`, `match_encoding` and `match_data`. Defaults to `""`.
 - `match_client_id` (Boolean) By default, KEA uses client-identifiers instead of MAC addresses to locate clients, disabling this option changes back to matching on MAC address which is used by most dhcp implementations. Defaults to `true`.
+- `match_code` (String) Only clients sending this DHCP option code (e.g. `60`) with matching `match_data` may use this subnet. Leave empty to allow clients regardless of their DHCP options. Required when `interface` is set. Defaults to `""`.
+- `match_data` (String) Data to match against the DHCP option selected in `match_code`. `match_code`, `match_encoding` and `match_data` must be set together. Defaults to `""`.
+- `match_encoding` (String) Encoding used to evaluate the match condition. "Hex" supports all encapsulated and structured options generically via payload in hexadecimal byte pairs; OPNsense only allows `hex` or the native type of `match_code`. One of `hex`, `ipv4-address`, `ipv6-address`, `uint8`, `uint16`, `uint32`, `int32`, `boolean`, `string`, `fqdn`. Defaults to `""`.
 - `next_server` (String) Next server IP address. Defaults to `""`.
 - `ntp_servers` (Set of String) Set of IP addresses indicating NTP (RFC 5905) servers available to the client. Defaults to `[]`.
 - `options` (Set of String) UUIDs of `opnsense_kea_dhcpv4_option` resources sent to the clients. Defaults to `[]`.
+- `ping_check` (Boolean) When enabled, the DHCP server will use a ping to ensure that an address is not in use before allocating it to a host. Defaults to `false`.
 - `pools` (Set of String) Set of pools in range or subnet format (e.g. `"192.168.0.100 - 192.168.0.200"` , `"192.0.2.64/26"`). Defaults to `[]`.
 - `routers` (Set of String) Default gateways to offer to the clients. Defaults to `[]`.
+- `server_hostname` (String) Boot server hostname sent in the BOOTP sname field (maximum 63 bytes). Defaults to `""`.
 - `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. Defaults to `[]`. (see [below for nested schema](#nestedatt--static_routes))
 - `tftp_bootfile` (String) Boot filename to request. Defaults to `""`.
 - `tftp_server` (String) TFTP server address or fqdn. Defaults to `""`.

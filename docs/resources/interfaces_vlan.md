@@ -27,6 +27,7 @@ resource "opnsense_interfaces_vlan" "vlan04" {
   priority    = 5
   parent      = "vtnet0"
   device      = "vlan04"
+  proto       = "802.1q"
 }
 ```
 
@@ -43,6 +44,7 @@ resource "opnsense_interfaces_vlan" "vlan04" {
 - `description` (String) Optional description here for your reference (not parsed).
 - `device` (String) Custom VLAN name. Custom names are possible, but only if the start of the name matches the required prefix and contains numeric characters or dots, e.g. `vlan0.1.2` or `qinq0.3.4`. Set to `""` to generate a device name. Defaults to `""`
 - `priority` (Number) 802.1Q VLAN PCP (priority code point). Defaults to `0`.
+- `proto` (String) Enforce protocol selection: `802.1q` (VLAN) or `802.1ad` (QinQ service tag). Leave empty for automatic selection: 802.1Q is the default for VLAN interfaces, but 802.1ad is used when the parent is a VLAN (QinQ). Defaults to `""`.
 
 ### Read-Only
 

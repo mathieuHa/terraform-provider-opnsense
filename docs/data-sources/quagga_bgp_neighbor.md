@@ -26,13 +26,14 @@ Configure neighbors for BGP.
 - `description` (String) An optional description for this neighbor.
 - `disable_connected_check` (Boolean) Enable to allow peerings between directly connected eBGP peers using loopback addresses.
 - `enabled` (Boolean) Enable this neighbor.
+- `family` (Set of String) Address families activated for this neighbor (`ipv4`, `ipv6`).
 - `hold_down` (Number) The time in seconds when a neighbor is considered dead. This is usually 3 times the keepalive timer.
 - `keep_alive` (Number) Enable Keepalive timer to check if the neighbor is still up.
 - `link_local_interface` (String) Interface to use for IPv6 link-local neighbours. Must be a valid OPNsense interface in lowercase (e.g. `wan`). Please refer to the FRR documentation for more information.
 - `local_ip` (String) The local IP connecting to the neighbor. This is only required for BGP authentication.
-- `md5_password` (String) The password for BGP authentication.
+- `md5_password` (String, Sensitive) The password for BGP authentication.
 - `multi_hop` (Boolean) Enable multi-hop. Specifying ebgp-multihop allows sessions with eBGP neighbors to establish when they are multiple hops away. When the neighbor is not directly connected and this knob is not enabled, the session will not establish.
-- `multi_protocol` (Boolean) Mark this neighbor as multiprotocol capable per RFC 2283.
+- `multi_protocol` (Boolean, Deprecated) Mark this neighbor as multiprotocol capable per RFC 2283, i.e. activate both the IPv4 and IPv6 address families.
 - `next_hop_self` (Boolean) Enable the next-hop-self command.
 - `next_hop_self_all` (Boolean) Add the parameter "all" after next-hop-self command.
 - `peer_ip` (String) The IP of your neighbor.

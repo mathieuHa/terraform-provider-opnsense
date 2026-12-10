@@ -5,6 +5,7 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/interfaces"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
@@ -22,6 +23,7 @@ type vlanResourceModel struct {
 	Priority    types.Int64  `tfsdk:"priority"`
 	Parent      types.String `tfsdk:"parent"`
 	Device      types.String `tfsdk:"device"`
+	Proto       types.String `tfsdk:"proto"`
 
 	Id types.String `tfsdk:"id"`
 }
@@ -65,6 +67,15 @@ func vlanResourceSchema() schema.Schema {
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
+			"proto": schema.StringAttribute{
+				MarkdownDescription: "Enforce protocol selection: `802.1q` (VLAN) or `802.1ad` (QinQ service tag). Leave empty for automatic selection: 802.1Q is the default for VLAN interfaces, but 802.1ad is used when the parent is a VLAN (QinQ). Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.OneOf("", "802.1q", "802.1ad"),
+				},
+			},
 			"id": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "UUID of the VLAN.",
@@ -105,6 +116,10 @@ func vlanDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Custom VLAN name. Custom names are possible, but only if the start of the name matches the required prefix and contains numeric characters or dots, e.g. `vlan0.1.2` or `qinq0.3.4`.",
 				Computed:            true,
 			},
+			"proto": dschema.StringAttribute{
+				MarkdownDescription: "Enforced protocol: `802.1q` (VLAN) or `802.1ad` (QinQ service tag). Empty for automatic selection: 802.1Q is the default for VLAN interfaces, but 802.1ad is used when the parent is a VLAN (QinQ).",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -116,6 +131,7 @@ func convertVlanSchemaToStruct(d *vlanResourceModel) (*interfaces.Vlan, error) {
 		Priority:    api.SelectedMap(tools.Int64ToString(d.Priority.ValueInt64())),
 		Parent:      api.SelectedMap(d.Parent.ValueString()),
 		Device:      d.Device.ValueString(),
+		Proto:       api.SelectedMap(d.Proto.ValueString()),
 	}, nil
 }
 
@@ -134,5 +150,6 @@ func convertVlanStructToSchema(d *interfaces.Vlan) (*vlanResourceModel, error) {
 		Priority:    types.Int64Value(priority),
 		Parent:      types.StringValue(d.Parent.String()),
 		Device:      types.StringValue(d.Device),
+		Proto:       types.StringValue(d.Proto.String()),
 	}, nil
 }

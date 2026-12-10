@@ -8,6 +8,7 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/errs"
 	"github.com/browningluke/opnsense-go/pkg/opnsense"
+	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -18,6 +19,7 @@ import (
 var _ resource.Resource = &dhcpv6ReservationResource{}
 var _ resource.ResourceWithConfigure = &dhcpv6ReservationResource{}
 var _ resource.ResourceWithImportState = &dhcpv6ReservationResource{}
+var _ resource.ResourceWithConfigValidators = &dhcpv6ReservationResource{}
 
 func newDhcpv6ReservationResource() resource.Resource {
 	return &dhcpv6ReservationResource{}
@@ -34,6 +36,13 @@ func (r *dhcpv6ReservationResource) Metadata(ctx context.Context, req resource.M
 
 func (r *dhcpv6ReservationResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = dhcpv6ReservationResourceSchema()
+}
+
+func (r *dhcpv6ReservationResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{
+		resourcevalidator.AtLeastOneOf(path.MatchRoot("ip_address"), path.MatchRoot("prefix")),
+		resourcevalidator.ExactlyOneOf(path.MatchRoot("duid"), path.MatchRoot("hw_address")),
+	}
 }
 
 func (r *dhcpv6ReservationResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

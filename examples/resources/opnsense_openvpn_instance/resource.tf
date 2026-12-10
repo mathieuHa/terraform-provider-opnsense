@@ -15,6 +15,9 @@ resource "opnsense_openvpn_instance" "server" {
   auth_mode               = ["Local Database"]
 
   push_route = ["192.168.1.0/24"]
+
+  // Log verbosity, 0 (fatal errors only) to 11 (debug)
+  verb = "4"
 }
 
 // An OpenVPN client instance dialing a remote server.

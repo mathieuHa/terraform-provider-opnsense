@@ -23,6 +23,7 @@ func TestAccDnsmasqHostResource(t *testing.T) {
 					resource.TestCheckTypeSetElemAttr("opnsense_dnsmasq_host.test", "ip_addresses.*", "192.168.1.100"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "is_local_domain", "false"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "is_ignored", "false"),
+					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "lease_time", "-1"),
 					resource.TestCheckResourceAttrSet("opnsense_dnsmasq_host.test", "id"),
 				),
 			},
@@ -85,6 +86,7 @@ func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 					"00:03:00:01:aa:bb:cc:dd:ee:ff",
 					"Test description",
 					"Test comment",
+					86400,
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "hostname", "optfieldhost"),
@@ -102,6 +104,7 @@ func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "client_id", "00:03:00:01:aa:bb:cc:dd:ee:ff"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "description", "Test description"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "comment", "Test comment"),
+					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "lease_time", "86400"),
 					resource.TestCheckResourceAttrSet("opnsense_dnsmasq_host.test", "id"),
 				),
 			},
@@ -125,6 +128,7 @@ func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 					"00:03:00:01:aa:bb:cc:dd:ee:ff",
 					"Updated description",
 					"Updated comment",
+					0,
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "is_local_domain", "false"),
@@ -137,6 +141,7 @@ func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 					resource.TestCheckTypeSetElemAttr("opnsense_dnsmasq_host.test", "hardware_addresses.*", "11:22:33:44:55:66"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "description", "Updated description"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "comment", "Updated comment"),
+					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "lease_time", "0"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
@@ -172,6 +177,7 @@ func testAccDnsmasqHostResourceConfigOptional(
 	ip string,
 	aliasRecords, cnameRecords, hwAddresses []string,
 	clientID, description, comment string,
+	leaseTime int64,
 ) string {
 	aliasRecordsLine := ""
 	if len(aliasRecords) > 0 {
@@ -195,6 +201,7 @@ resource "opnsense_dnsmasq_host" "test" {
 %[6]s%[7]s%[8]s  client_id       = %[9]q
   description     = %[10]q
   comment         = %[11]q
+  lease_time      = %[12]d
 }
-`, hostname, domain, isLocalDomain, isIgnored, ip, aliasRecordsLine, cnameRecordsLine, hwAddressesLine, clientID, description, comment)
+`, hostname, domain, isLocalDomain, isIgnored, ip, aliasRecordsLine, cnameRecordsLine, hwAddressesLine, clientID, description, comment, leaseTime)
 }

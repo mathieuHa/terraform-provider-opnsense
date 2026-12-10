@@ -111,6 +111,37 @@ func TestAccUnboundHostOverrideResource_MX(t *testing.T) {
 	})
 }
 
+func TestAccUnboundHostOverrideResource_TXT(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccUnboundHostOverrideResourceConfig("txthost", "example.com", "192.168.1.12"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_unbound_host_override.test", "ttl", "-1"),
+					resource.TestCheckResourceAttr("opnsense_unbound_host_override.test", "txt_data", ""),
+					resource.TestCheckResourceAttr("opnsense_unbound_host_override.test", "add_ptr", "true"),
+				),
+			},
+			{
+				Config: testAccUnboundHostOverrideResourceConfigTXT("txthost", "example.com", "v=spf1 -all", 3600),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_unbound_host_override.test", "type", "TXT"),
+					resource.TestCheckResourceAttr("opnsense_unbound_host_override.test", "txt_data", "v=spf1 -all"),
+					resource.TestCheckResourceAttr("opnsense_unbound_host_override.test", "ttl", "3600"),
+					resource.TestCheckResourceAttr("opnsense_unbound_host_override.test", "add_ptr", "false"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_unbound_host_override.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func TestAccUnboundHostOverrideResource_Wildcard(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccPreCheck(t) },
@@ -206,4 +237,17 @@ resource "opnsense_unbound_host_override" "test" {
   description = %[4]q
 }
 `, hostname, domain, server, description)
+}
+
+func testAccUnboundHostOverrideResourceConfigTXT(hostname, domain, txt string, ttl int) string {
+	return fmt.Sprintf(`
+resource "opnsense_unbound_host_override" "test" {
+  hostname = %[1]q
+  domain   = %[2]q
+  type     = "TXT"
+  txt_data = %[3]q
+  ttl      = %[4]d
+  add_ptr  = false
+}
+`, hostname, domain, txt, ttl)
 }

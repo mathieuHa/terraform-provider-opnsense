@@ -19,6 +19,10 @@ resource "opnsense_captiveportal_zone" "guest" {
   auth_servers = ["Local Database"]
   template     = opnsense_captiveportal_template.guest.id
   idle_timeout = 60
+
+  # Only this login page may call the portal API from the browser
+  cors_policy  = "listed"
+  cors_origins = ["https://login.example.com"]
 }
 ```
 
@@ -39,6 +43,8 @@ resource "opnsense_captiveportal_zone" "guest" {
 - `auth_servers` (Set of String) Authentication servers, e.g. `["Local Database"]`. Empty lets everyone in after clicking through. Defaults to `[]`.
 - `certificate` (String) Reference ID of the certificate used to serve the portal over HTTPS, empty for HTTP. Defaults to ``.
 - `concurrent_logins` (Boolean) Allow the same user to be logged in from several devices. Defaults to `true`.
+- `cors_origins` (Set of String) Origins allowed when `cors_policy` is `listed`, e.g. `["https://login.example.com"]`. Only the scheme (`http` or `https`), lowercase hostname and optional port, in the form OPNsense stores: no path or trailing slash, and no default port (80 for http, 443 for https). Defaults to `[]`.
+- `cors_policy` (String) Which browser origins may read responses from the Captive Portal Access API: `same_origin`, `listed` (the origins in `cors_origins`) or `any`. Same-origin access and clients that do not send an Origin header are unaffected. Defaults to `any`.
 - `disable_rules` (Boolean) Do not add the automatic firewall rules for the portal; write them yourself. Defaults to `false`.
 - `enabled` (Boolean) Whether the zone is active. Defaults to `true`.
 - `extended_pre_auth_data` (Boolean) Make the client IP and MAC available to the login page. Defaults to `false`.

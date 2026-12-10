@@ -115,6 +115,7 @@ func TestAccFirewallAliasResource_URLJson(t *testing.T) {
 					"URL JSON alias",
 					"https://api.github.com/meta",
 					".web + .api + .git | .[]",
+					"Basic", "acc-user", "acc-pass",
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "name", "urljsonalias"),
@@ -123,6 +124,10 @@ func TestAccFirewallAliasResource_URLJson(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "content.#", "1"),
 					resource.TestCheckTypeSetElemAttr("opnsense_firewall_alias.test", "content.*", "https://api.github.com/meta"),
 					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "path_expression", ".web + .api + .git | .[]"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "auth_type", "Basic"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "username", "acc-user"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "password", "acc-pass"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "expire", "-1"),
 					resource.TestCheckResourceAttrSet("opnsense_firewall_alias.test", "id"),
 				),
 			},
@@ -137,11 +142,67 @@ func TestAccFirewallAliasResource_URLJson(t *testing.T) {
 					"URL JSON alias updated",
 					"https://api.github.com/meta",
 					".web | .[]",
+					"Header", "X-Api-Key", "acc-token.123",
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "description", "URL JSON alias updated"),
 					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "path_expression", ".web | .[]"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "auth_type", "Header"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "username", "X-Api-Key"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "password", "acc-token.123"),
 				),
+			},
+			{
+				ResourceName:      "opnsense_firewall_alias.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestAccFirewallAliasResource_ExternalExpire(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccAliasResourceConfigExternal("externalexpire", 3600),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "type", "external"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "expire", "3600"),
+					resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "auth_type", ""),
+				),
+			},
+			{
+				ResourceName:      "opnsense_firewall_alias.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccAliasResourceConfigExternal("externalexpire", 7200),
+				Check:  resource.TestCheckResourceAttr("opnsense_firewall_alias.test", "expire", "7200"),
+			},
+		},
+	})
+}
+
+func TestAccFirewallAliasResource_AuthTypeWrongType(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+resource "opnsense_firewall_alias" "test" {
+  name      = "badauthalias"
+  type      = "network"
+  content   = ["192.168.1.0/24"]
+  auth_type = "Bearer"
+  password  = "token"
+}
+`,
+				ExpectError: regexp.MustCompile(`(?s)auth_type.*type.*url`),
 			},
 		},
 	})
@@ -197,7 +258,7 @@ resource "opnsense_firewall_alias" "test" {
 `, name, description, aliasType, content)
 }
 
-func testAccAliasResourceConfigURLJson(name, description, content, pathExpression string) string {
+func testAccAliasResourceConfigURLJson(name, description, content, pathExpression, authType, username, password string) string {
 	return fmt.Sprintf(`
 resource "opnsense_firewall_alias" "test" {
   name            = %[1]q
@@ -205,8 +266,21 @@ resource "opnsense_firewall_alias" "test" {
   type            = "urljson"
   content         = [%[3]q]
   path_expression = %[4]q
+  auth_type       = %[5]q
+  username        = %[6]q
+  password        = %[7]q
 }
-`, name, description, content, pathExpression)
+`, name, description, content, pathExpression, authType, username, password)
+}
+
+func testAccAliasResourceConfigExternal(name string, expire int) string {
+	return fmt.Sprintf(`
+resource "opnsense_firewall_alias" "test" {
+  name   = %[1]q
+  type   = "external"
+  expire = %[2]d
+}
+`, name, expire)
 }
 
 func testAccAliasResourceConfigMultiple(name, description, aliasType string) string {

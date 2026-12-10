@@ -45,6 +45,15 @@ resource "opnsense_kea_dhcpv6_subnet" "example" {
     "search.example.com"
   ]
 
+  valid_lifetime = 7200
+
+  ddns_forward_zone  = "lan.example.com."
+  ddns_reverse_zone  = "8.b.d.0.1.0.0.2.ip6.arpa."
+  ddns_dns_server    = "2001:db8::53"
+  ddns_key_name      = "kea-key"
+  ddns_key_secret    = "c2VjcmV0LWtleQ=="
+  ddns_key_algorithm = "hmac-sha256"
+
   description = "EXAMPLE IPv6 Subnet"
 }
 ```
@@ -55,17 +64,32 @@ resource "opnsense_kea_dhcpv6_subnet" "example" {
 ### Required
 
 - `interface` (String) Interface to listen on, e.g. `lan`. It must be one of the interfaces selected in the Kea DHCPv6 settings.
-- `subnet` (String) IPv6 Subnet (e.g. `"2001:db8::/64"`).
 
 ### Optional
 
 - `allocator` (String) Address allocator to use. Defaults to `""`.
+- `auto_collect` (Boolean) When enabled, automatically update option data for relevant attributes such as DNS servers when applying settings from the GUI; `dns_servers` and `domain_search` must then be empty. With `dynamic_prefix`, this sets the correct primary IP address automatically. Defaults to `false`.
+- `ddns_conflict_resolution_mode` (String) How DDNS conflicts with DHCID records are handled: empty for `check-with-dhcid`, `no-check-with-dhcid`, `check-exists-with-dhcid` or `no-check-without-dhcid`. Defaults to `""`.
+- `ddns_dns_port` (Number) Port of the authoritative DNS server, `-1` for the default (53). Defaults to `-1`.
+- `ddns_dns_server` (String) Authoritative DNS server receiving dynamic updates. Requires `ddns_forward_zone`. Defaults to `""`.
+- `ddns_forward_zone` (String) DNS zone where DHCP clients should be registered (e.g. `home.arpa.`). Requires `ddns_dns_server` and an enabled `opnsense_kea_ddns_settings`. Defaults to `""`.
+- `ddns_key_algorithm` (String) Algorithm used for TSIG authentication: `hmac-md5`, `hmac-sha1`, `hmac-sha224`, `hmac-sha256`, `hmac-sha384` or `hmac-sha512`. Defaults to `""`.
+- `ddns_key_name` (String) TSIG key name used for secure DNS updates. Requires `ddns_key_secret`. Defaults to `""`.
+- `ddns_key_secret` (String, Sensitive) Base64 encoded TSIG key secret. Requires `ddns_key_name` and `ddns_key_algorithm`. Defaults to `""`.
+- `ddns_override_client_update` (Boolean) When enabled, ignore the client's delegation requests and let Kea perform the DNS updates even though the client indicated it would do so itself. Defaults to `false`.
+- `ddns_override_no_update` (Boolean) When enabled, ignore the client's wish for no DDNS updates to be performed. Defaults to `false`.
+- `ddns_qualifying_suffix` (String) Suffix appended to the host name a client sends in option 81 to create an FQDN (e.g. `home.arpa.`). Defaults to `""`.
+- `ddns_reverse_zone` (String) Full reverse DNS zone receiving PTR updates (e.g. `8.b.d.0.1.0.0.2.ip6.arpa.`). Not adjusted when `dynamic_prefix` is enabled. Defaults to `""`.
+- `ddns_update_on_renew` (Boolean) When enabled, always update the DNS information when a lease is renewed, even if it has not changed. May impact performance for servers with many clients that renew often. Defaults to `false`.
 - `description` (String) Optional description.
 - `dns_servers` (Set of String) DNS servers to offer. Defaults to `[]`.
 - `domain_search` (Set of String) Domain search list. Defaults to `[]`.
+- `dynamic_prefix` (Boolean) When enabled, use the identity association prefix allocated to `interface` and generate the subnet and pools automatically; `subnet` and `pools` must then be empty. DHCP options that are not auto collected are unaffected by prefix changes and remain static. Defaults to `false`.
 - `options` (Set of String) UUIDs of `opnsense_kea_dhcpv6_option` resources sent to the clients. Defaults to `[]`.
 - `pd_allocator` (String) Prefix delegation allocator. Defaults to `""`.
 - `pools` (Set of String) Set of address pools (e.g. `"2001:db8::100 - 2001:db8::200"`). Defaults to `[]`.
+- `subnet` (String) IPv6 Subnet (e.g. `"2001:db8::/64"`). Required unless `dynamic_prefix` is enabled, in which case it must be empty. Defaults to `""`.
+- `valid_lifetime` (Number) Valid lifetime in seconds for this subnet scope, `-1` for the server default. Defaults to `-1`.
 
 ### Read-Only
 

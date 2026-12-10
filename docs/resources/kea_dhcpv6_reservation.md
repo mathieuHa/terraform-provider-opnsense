@@ -27,6 +27,16 @@ resource "opnsense_kea_dhcpv6_reservation" "example" {
   description = "example IPv6 host"
 }
 
+# Prefix delegation reservation matched on the MAC address
+resource "opnsense_kea_dhcpv6_reservation" "pd" {
+  subnet_id = opnsense_kea_dhcpv6_subnet.lan.id
+
+  prefix     = "2001:db8:0:0:1::/80"
+  hw_address = "00:25:96:12:34:56"
+
+  description = "example IPv6 prefix"
+}
+
 resource "opnsense_kea_dhcpv6_subnet" "lan" {
   subnet      = "2001:db8::/64"
   interface   = "lan"
@@ -41,16 +51,18 @@ resource "opnsense_kea_dhcpv6_subnet" "lan" {
 
 ### Required
 
-- `duid` (String) DHCP Unique Identifier (DUID) of the client.
-- `ip_address` (String) IPv6 address to offer to the client.
 - `subnet_id` (String) Subnet ID the reservation belongs to.
 
 ### Optional
 
 - `description` (String) Optional description.
 - `domain_search` (Set of String) Domain search list. Defaults to `[]`.
+- `duid` (String) DHCP Unique Identifier (DUID) of the client. Exactly one of `duid` and `hw_address` must be set. Defaults to `""`.
 - `hostname` (String) Hostname to offer to the client. Defaults to `""`.
+- `hw_address` (String) MAC/Ether address of the client, used instead of a DUID. Exactly one of `duid` and `hw_address` must be set; `options` require a DUID reservation. Defaults to `""`.
+- `ip_address` (String) IPv6 address to offer to the client. At least one of `ip_address` and `prefix` must be set. Defaults to `""`.
 - `options` (Set of String) UUIDs of `opnsense_kea_dhcpv6_option` resources sent to the clients. Defaults to `[]`.
+- `prefix` (String) Prefix to offer to the client in CIDR format (e.g. `2001:db8:1:100::/56`), to reserve a prefix delegation. At least one of `ip_address` and `prefix` must be set. Defaults to `""`.
 
 ### Read-Only
 

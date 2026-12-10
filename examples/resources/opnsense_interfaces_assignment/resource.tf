@@ -5,6 +5,11 @@ resource "opnsense_interfaces_loopback" "services" {
 resource "opnsense_interfaces_assignment" "services" {
   device      = opnsense_interfaces_loopback.services.device
   description = "SERVICES"
+
+  # IP settings left out keep the value configured on OPNsense
+  ipv4_type    = "staticv4"
+  ipv4_address = "10.255.0.1/32"
+  mtu          = 1400
 }
 
 // Internal network on a VLAN, with the firewall as its gateway (OPNsense 26.7.6 or later)

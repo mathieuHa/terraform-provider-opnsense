@@ -65,6 +65,24 @@ func (r *filterResource) ConfigValidators(ctx context.Context) []resource.Config
 			path.MatchRoot("filter").AtName("protocol"),
 			[]string{"ICMP"},
 		),
+		// Ensure icmp6_type is only set for IPV6-ICMP protocol
+		validators.RequiresStringEqualsOneOf(
+			path.MatchRoot("filter").AtName("icmp6_type"),
+			path.MatchRoot("filter").AtName("protocol"),
+			[]string{"IPV6-ICMP"},
+		),
+		// Ensure divert_to is only set for pass rules
+		validators.RequiresStringEqualsOneOf(
+			path.MatchRoot("filter").AtName("divert_to"),
+			path.MatchRoot("filter").AtName("action"),
+			[]string{"pass"},
+		),
+		// Ensure received_on is only set for out direction rules
+		validators.RequiresStringEqualsOneOf(
+			path.MatchRoot("interface").AtName("received_on"),
+			path.MatchRoot("filter").AtName("direction"),
+			[]string{"out"},
+		),
 	}
 }
 
@@ -290,8 +308,10 @@ func upgradeFilterStateV0toV1(ctx context.Context, req resource.UpgradeStateRequ
 
 		// Interface block (transform Set → nested with invert)
 		Interface: &filterInterfaceBlock{
-			Invert:    types.BoolValue(false),
-			Interface: oldState.Interface,
+			Invert:           types.BoolValue(false),
+			Interface:        oldState.Interface,
+			ReceivedOnInvert: types.BoolValue(false),
+			ReceivedOn:       types.SetValueMust(types.StringType, []attr.Value{}),
 		},
 
 		// Filter block (consolidate many old top-level fields)
@@ -303,19 +323,25 @@ func upgradeFilterStateV0toV1(ctx context.Context, req resource.UpgradeStateRequ
 			IPProtocol:    oldState.IPProtocol,
 			Protocol:      oldState.Protocol,
 			ICMPType:      types.SetValueMust(types.StringType, []attr.Value{}), // New field, default
+			ICMP6Type:     types.SetValueMust(types.StringType, []attr.Value{}), // New field, default
 			Source:        oldSource,
 			Destination:   oldDest,
 			Log:           oldState.Log,
 			TCPFlags:      types.SetValueMust(types.StringType, []attr.Value{}), // New field, default
 			TCPFlagsOutOf: types.SetValueMust(types.StringType, []attr.Value{}), // New field, default
+			TCPFlagsAny:   types.BoolValue(false),                               // New field, default
 			Schedule:      types.StringValue(""),                                // New field, default
+			DivertTo:      types.StringValue(""),                                // New field, default
 		},
 
 		// Stateful Firewall block (new, all defaults)
 		StatefulFirewall: &filterStatefulFirewallBlock{
-			Type:    types.StringValue("keep"),
-			Policy:  types.StringValue(""),
-			Timeout: types.Int64Value(-1),
+			Type:        types.StringValue("keep"),
+			Policy:      types.StringValue(""),
+			Timeout:     types.Int64Value(-1),
+			UDPFirst:    types.Int64Value(-1),
+			UDPSingle:   types.Int64Value(-1),
+			UDPMultiple: types.Int64Value(-1),
 			AdaptiveTimeouts: &filterAdaptiveTimeouts{
 				Start: types.Int64Value(-1),
 				End:   types.Int64Value(-1),
@@ -332,6 +358,12 @@ func upgradeFilterStateV0toV1(ctx context.Context, req resource.UpgradeStateRequ
 			},
 			OverloadTable: types.StringValue(""),
 			NoPfsync:      types.BoolValue(false),
+		},
+
+		// Rate Limiting block (new, all defaults)
+		RateLimiting: &filterRateLimitingBlock{
+			Packets: types.Int64Value(-1),
+			Seconds: types.Int64Value(-1),
 		},
 
 		// Traffic Shaping block (new, all defaults)

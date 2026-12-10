@@ -31,6 +31,7 @@ func TestAccIpsecChildResource(t *testing.T) {
 					"",                                 // request_id (empty)
 					"0",                                // rekey_time
 					"Test IPsec Child",                 // description
+					0,                                  // replay_window
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "enabled", "1"),
@@ -50,6 +51,7 @@ func TestAccIpsecChildResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "request_id", ""),
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "rekey_time", "0"),
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "description", "Test IPsec Child"),
+					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "replay_window", "0"),
 					resource.TestCheckResourceAttrSet("opnsense_ipsec_child.test", "id"),
 				),
 			},
@@ -76,6 +78,7 @@ func TestAccIpsecChildResource(t *testing.T) {
 					"55",                                         // request_id - updated
 					"3600",                                       // rekey_time - updated
 					"Updated Test IPsec Child",                   // description - updated
+					16,                                           // replay_window - updated
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "enabled", "1"),
@@ -91,6 +94,7 @@ func TestAccIpsecChildResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "request_id", "55"),
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "rekey_time", "3600"),
 					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "description", "Updated Test IPsec Child"),
+					resource.TestCheckResourceAttr("opnsense_ipsec_child.test", "replay_window", "16"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
@@ -113,6 +117,7 @@ func testAccChildResourceConfig(
 	requestID string,
 	rekeyTime string,
 	description string,
+	replayWindow int,
 ) string {
 	return fmt.Sprintf(`
 resource "opnsense_ipsec_connection" "parent" {
@@ -153,8 +158,9 @@ resource "opnsense_ipsec_child" "test" {
   request_id       = %[11]q
   rekey_time       = %[12]q
   description      = %[13]q
+  replay_window    = %[14]d
 }
 `, enabled, strings.Join(proposals, `", "`), sha256_96, startAction, closeAction,
 		dpdAction, mode, installPolicies, strings.Join(localNetworks, `", "`),
-		strings.Join(remoteNetworks, `", "`), requestID, rekeyTime, description)
+		strings.Join(remoteNetworks, `", "`), requestID, rekeyTime, description, replayWindow)
 }

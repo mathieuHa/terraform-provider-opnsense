@@ -158,6 +158,7 @@ func TestAccFirewallFilterResource_Comprehensive(t *testing.T) {
 					120000,
 					10000,
 					"webtraffic",
+					60,
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "enabled", "true"),
@@ -202,6 +203,16 @@ func TestAccFirewallFilterResource_Comprehensive(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.max.new_connections.seconds", "10"),
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.overload_table", ""),
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.no_pfsync", "false"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.udp_first", "60"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.udp_single", "30"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.udp_multiple", "120"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "rate_limiting.packets", "1000"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "rate_limiting.seconds", "60"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "filter.divert_to", "8000"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "filter.tcp_flags_any", "false"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "filter.icmp6_type.#", "0"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "interface.received_on.#", "0"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "interface.received_on_invert", "false"),
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "traffic_shaping.shaper", ""),
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "traffic_shaping.reverse_shaper", ""),
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "source_routing.gateway", ""),
@@ -234,6 +245,7 @@ func TestAccFirewallFilterResource_Comprehensive(t *testing.T) {
 					150000,
 					20000,
 					"updated_tag",
+					90,
 				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "filter.source.net", "192.168.2.0/24"),
@@ -245,11 +257,94 @@ func TestAccFirewallFilterResource_Comprehensive(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.adaptive_timeouts.end", "150000"),
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.max.states", "20000"),
 					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "internal_tagging.set_local", "updated_tag"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "stateful_firewall.udp_first", "90"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "rate_limiting.seconds", "90"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
 		},
 	})
+}
+
+func TestAccFirewallFilterResource_ReceivedOn(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFirewallFilterResourceConfigReceivedOnICMP6(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "interface.received_on.#", "1"),
+					resource.TestCheckTypeSetElemAttr("opnsense_firewall_filter.test", "interface.received_on.*", "wan"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "interface.received_on_invert", "true"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "filter.icmp6_type.#", "2"),
+					resource.TestCheckTypeSetElemAttr("opnsense_firewall_filter.test", "filter.icmp6_type.*", "128"),
+					resource.TestCheckTypeSetElemAttr("opnsense_firewall_filter.test", "filter.icmp6_type.*", "129"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_firewall_filter.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccFirewallFilterResourceConfigReceivedOnTCPAny(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "interface.received_on.#", "1"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "interface.received_on_invert", "false"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "filter.icmp6_type.#", "0"),
+					resource.TestCheckResourceAttr("opnsense_firewall_filter.test", "filter.tcp_flags_any", "true"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_firewall_filter.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccFirewallFilterResourceConfigReceivedOnICMP6() string {
+	return `
+resource "opnsense_firewall_filter" "test" {
+  description = "Received-on ICMPv6 test"
+
+  interface = {
+    interface          = ["wan"]
+    received_on        = ["wan"]
+    received_on_invert = true
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "out"
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    icmp6_type  = ["128", "129"]
+  }
+}
+`
+}
+
+func testAccFirewallFilterResourceConfigReceivedOnTCPAny() string {
+	return `
+resource "opnsense_firewall_filter" "test" {
+  description = "Received-on TCP any flags test"
+
+  interface = {
+    interface   = ["wan"]
+    received_on = ["wan"]
+  }
+
+  filter = {
+    action        = "pass"
+    direction     = "out"
+    protocol      = "TCP"
+    tcp_flags_any = true
+  }
+}
+`
 }
 
 func TestAccFirewallFilterResource_Floating(t *testing.T) {
@@ -459,6 +554,7 @@ func testAccFirewallFilterResourceConfigComprehensive(
 	sourceNet, sourcePort, destNet, destPort string,
 	timeout, adaptiveStart, adaptiveEnd, maxStates int,
 	tag string,
+	udpFirst int,
 ) string {
 	return fmt.Sprintf(`
 resource "opnsense_firewall_category" "test" {
@@ -516,13 +612,17 @@ resource "opnsense_firewall_filter" "test" {
       "rst",
     ]
 
-    schedule = ""
+    schedule  = ""
+    divert_to = "8000"
   }
 
   stateful_firewall = {
-    type    = "keep"
-    policy  = ""
-    timeout = %[5]d
+    type         = "keep"
+    policy       = ""
+    timeout      = %[5]d
+    udp_first    = %[10]d
+    udp_single   = 30
+    udp_multiple = 120
 
     adaptive_timeouts = {
       start = %[6]d
@@ -543,6 +643,11 @@ resource "opnsense_firewall_filter" "test" {
 
     overload_table = ""
     no_pfsync      = false
+  }
+
+  rate_limiting = {
+    packets = 1000
+    seconds = %[10]d
   }
 
   traffic_shaping = {
@@ -568,5 +673,5 @@ resource "opnsense_firewall_filter" "test" {
     match_local = ""
   }
 }
-`, sourceNet, sourcePort, destNet, destPort, timeout, adaptiveStart, adaptiveEnd, maxStates, tag)
+`, sourceNet, sourcePort, destNet, destPort, timeout, adaptiveStart, adaptiveEnd, maxStates, tag, udpFirst)
 }

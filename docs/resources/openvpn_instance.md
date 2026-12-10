@@ -29,6 +29,9 @@ resource "opnsense_openvpn_instance" "server" {
   auth_mode               = ["Local Database"]
 
   push_route = ["192.168.1.0/24"]
+
+  // Log verbosity, 0 (fatal errors only) to 11 (debug)
+  verb = "4"
 }
 
 // An OpenVPN client instance dialing a remote server.
@@ -116,6 +119,7 @@ resource "opnsense_trust_ca" "vpn" {
 - `username_as_common_name` (Boolean) Use the authenticated username as the common name. Defaults to `false`.
 - `various_flags` (Set of String) Miscellaneous instance flags. Any of `block-ipv6`, `client-to-client`, `duplicate-cn`, `float`, `passtos`, `persist-remote-ip`, `remote-random`, `route-noexec`, `route-nopull`, `explicit-exit-notify`, `fast-io`. Defaults to `[]`.
 - `various_push_flags` (Set of String) Miscellaneous push flags. Any of `block-ipv6`, `block-outside-dns`, `register-dns`, `explicit-exit-notify`. Defaults to `[]`.
+- `verb` (String) Output verbosity level, `0` (only fatal errors) to `11`. `1` to `4` is normal output, `5` logs packets and `6` and above is debug output. Defaults to `3`.
 - `verify_client_cert` (String) Client certificate verification mode. One of `require` or `none`. Defaults to `require`.
 - `verify_x509_name` (String) Verify the peer certificate against this X509 name. Defaults to `""`.
 - `vpn_id` (Number) Numeric VPN ID, unique across all OpenVPN instances. When unset, OPNsense assigns the lowest free ID.

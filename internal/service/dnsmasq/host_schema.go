@@ -4,13 +4,16 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/dnsmasq"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -23,6 +26,7 @@ type hostResourceModel struct {
 	CnameRecords    types.Set    `tfsdk:"cname_records"`
 	ClientID        types.String `tfsdk:"client_id"`
 	HarwareAdresses types.Set    `tfsdk:"hardware_addresses"`
+	LeaseTime       types.Int64  `tfsdk:"lease_time"`
 	Tag             types.String `tfsdk:"tag"`
 	IsIgnored       types.Bool   `tfsdk:"is_ignored"`
 	Description     types.String `tfsdk:"description"`
@@ -82,6 +86,13 @@ func hostResourceSchema() schema.Schema {
 				Optional:            true,
 				Computed:            true,
 				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
+			},
+			"lease_time": schema.Int64Attribute{
+				MarkdownDescription: "Defines how long the addresses (leases) given out by the server are valid (in seconds). Set `0` for infinite, `-1` for the default. Defaults to `-1`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             int64default.StaticInt64(-1),
+				Validators:          []validator.Int64{int64validator.AtLeast(-1)},
 			},
 			"tag": schema.StringAttribute{
 				MarkdownDescription: "UUID of the dnsmasq tag to associate with this host. Defaults to `\"\"`.",
@@ -158,6 +169,10 @@ func hostDataSourceSchema() dschema.Schema {
 				ElementType:         types.StringType,
 				Computed:            true,
 			},
+			"lease_time": dschema.Int64Attribute{
+				MarkdownDescription: "How long the addresses (leases) given out by the server are valid (in seconds). `0` means infinite, `-1` the default.",
+				Computed:            true,
+			},
 			"tag": dschema.StringAttribute{
 				MarkdownDescription: "UUID of the dnsmasq tag associated with this host.",
 				Computed:            true,
@@ -193,6 +208,7 @@ func convertHostSchemaToStruct(d *hostResourceModel) (*dnsmasq.Host, error) {
 		CnameRecords:      tools.SetToStringSlice(d.CnameRecords),
 		ClientId:          d.ClientID.ValueString(),
 		HardwareAddresses: tools.SetToStringSlice(d.HarwareAdresses),
+		LeaseTime:         tools.Int64ToStringNegative(d.LeaseTime.ValueInt64()),
 		Tag:               api.SelectedMap(d.Tag.ValueString()),
 		IsIgnored:         tools.BoolToString(d.IsIgnored.ValueBool()),
 		Description:       d.Description.ValueString(),
@@ -210,6 +226,7 @@ func convertHostStructToSchema(d *dnsmasq.Host) (*hostResourceModel, error) {
 		CnameRecords:    tools.StringSliceToSet(d.CnameRecords),
 		ClientID:        types.StringValue(d.ClientId),
 		HarwareAdresses: tools.StringSliceToSet(d.HardwareAddresses),
+		LeaseTime:       types.Int64Value(tools.StringToInt64(d.LeaseTime)),
 		Tag:             types.StringValue(d.Tag.String()),
 		IsIgnored:       types.BoolValue(tools.StringToBool(d.IsIgnored)),
 		Description:     types.StringValue(d.Description),

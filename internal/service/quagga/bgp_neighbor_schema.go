@@ -1,11 +1,17 @@
 package quagga
 
 import (
+	"context"
+	"slices"
+	"strings"
+
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/quagga"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
@@ -31,6 +37,7 @@ type bgpNeighborResourceModel struct {
 	NextHopSelfAll        types.Bool   `tfsdk:"next_hop_self_all"`
 	MultiHop              types.Bool   `tfsdk:"multi_hop"`
 	MultiProtocol         types.Bool   `tfsdk:"multi_protocol"`
+	Family                types.Set    `tfsdk:"family"`
 	RRClient              types.Bool   `tfsdk:"rr_client"`
 	BFD                   types.Bool   `tfsdk:"bfd"`
 	KeepAlive             types.Int64  `tfsdk:"keep_alive"`
@@ -74,6 +81,7 @@ func quaggaBGPNeighborResourceSchema() schema.Schema {
 				Required:            true,
 			},
 			"md5_password": schema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "The password for BGP authentication. Defaults to `\"\"`.",
 				Optional:            true,
 				Computed:            true,
@@ -122,10 +130,22 @@ func quaggaBGPNeighborResourceSchema() schema.Schema {
 				Default:             booldefault.StaticBool(false),
 			},
 			"multi_protocol": schema.BoolAttribute{
-				MarkdownDescription: "Mark this neighbor as multiprotocol capable per RFC 2283. Defaults to `false`.",
+				MarkdownDescription: "Mark this neighbor as multiprotocol capable per RFC 2283, i.e. activate both the IPv4 and IPv6 address families. Equivalent to `family = [\"ipv4\", \"ipv6\"]`, which replaces it since os-frr 2.0. Defaults to `false`.",
+				DeprecationMessage:  "os-frr 2.0 replaced multiprotocol with the address family selection: use `family = [\"ipv4\", \"ipv6\"]` instead.",
 				Optional:            true,
 				Computed:            true,
-				Default:             booldefault.StaticBool(false),
+				PlanModifiers:       []planmodifier.Bool{bgpNeighborMultiProtocolPlanModifier{}},
+			},
+			"family": schema.SetAttribute{
+				MarkdownDescription: "Address families to activate for this neighbor (`ipv4`, `ipv6`). Before os-frr 2.0 only the default and `[\"ipv4\", \"ipv6\"]` (sent as multiprotocol) can be set. Defaults to `[\"ipv6\"]` when `peer_ip` is an IPv6 address, `[\"ipv4\", \"ipv6\"]` when `multi_protocol` is enabled, otherwise `[\"ipv4\"]`.",
+				ElementType:         types.StringType,
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Set{bgpNeighborFamilyPlanModifier{}},
+				Validators: []validator.Set{
+					setvalidator.SizeAtLeast(1),
+					setvalidator.ValueStringsAre(stringvalidator.OneOf("ipv4", "ipv6")),
+				},
 			},
 			"rr_client": schema.BoolAttribute{
 				MarkdownDescription: "Enable route reflector client. Defaults to `false`.",
@@ -245,6 +265,7 @@ func bgpNeighborDataSourceSchema() dschema.Schema {
 				Computed:            true,
 			},
 			"md5_password": dschema.StringAttribute{
+				Sensitive:           true,
 				MarkdownDescription: "The password for BGP authentication.",
 				Computed:            true,
 			},
@@ -277,7 +298,13 @@ func bgpNeighborDataSourceSchema() dschema.Schema {
 				Computed:            true,
 			},
 			"multi_protocol": dschema.BoolAttribute{
-				MarkdownDescription: "Mark this neighbor as multiprotocol capable per RFC 2283.",
+				MarkdownDescription: "Mark this neighbor as multiprotocol capable per RFC 2283, i.e. activate both the IPv4 and IPv6 address families.",
+				DeprecationMessage:  "os-frr 2.0 replaced multiprotocol with the address family selection: use `family` instead.",
+				Computed:            true,
+			},
+			"family": dschema.SetAttribute{
+				MarkdownDescription: "Address families activated for this neighbor (`ipv4`, `ipv6`).",
+				ElementType:         types.StringType,
 				Computed:            true,
 			},
 			"rr_client": dschema.BoolAttribute{
@@ -337,6 +364,10 @@ func bgpNeighborDataSourceSchema() dschema.Schema {
 }
 
 func convertBGPNeighborSchemaToStruct(d *bgpNeighborResourceModel) (*quagga.BGPNeighbor, error) {
+	family := tools.SetToStringSlice(d.Family)
+	if len(family) == 0 {
+		family = defaultBGPNeighborFamily(d.PeerIP.ValueString(), d.MultiProtocol.ValueBool())
+	}
 	return &quagga.BGPNeighbor{
 		Enabled:               tools.BoolToString(d.Enabled.ValueBool()),
 		Description:           d.Description.ValueString(),
@@ -350,7 +381,8 @@ func convertBGPNeighborSchemaToStruct(d *bgpNeighborResourceModel) (*quagga.BGPN
 		NextHopSelf:           tools.BoolToString(d.NextHopSelf.ValueBool()),
 		NextHopSelfAll:        tools.BoolToString(d.NextHopSelfAll.ValueBool()),
 		MultiHop:              tools.BoolToString(d.MultiHop.ValueBool()),
-		MultiProtocol:         tools.BoolToString(d.MultiProtocol.ValueBool()),
+		MultiProtocol:         tools.BoolToString(hasBothBGPFamilies(family)),
+		Family:                api.SelectedMapList(family),
 		RRClient:              tools.BoolToString(d.RRClient.ValueBool()),
 		BFD:                   tools.BoolToString(d.BFD.ValueBool()),
 		KeepAlive:             tools.Int64ToString(d.KeepAlive.ValueInt64()),
@@ -368,6 +400,11 @@ func convertBGPNeighborSchemaToStruct(d *bgpNeighborResourceModel) (*quagga.BGPN
 }
 
 func convertBGPNeighborStructToSchema(d *quagga.BGPNeighbor) (*bgpNeighborResourceModel, error) {
+	family := []string(d.Family)
+	if len(family) == 0 {
+		// os-frr before 2.0 has no family: derive it the way its 2.0 migration does
+		family = defaultBGPNeighborFamily(d.PeerIP, tools.StringToBool(d.MultiProtocol))
+	}
 	return &bgpNeighborResourceModel{
 		Enabled:               types.BoolValue(tools.StringToBool(d.Enabled)),
 		Description:           types.StringValue(d.Description),
@@ -381,7 +418,8 @@ func convertBGPNeighborStructToSchema(d *quagga.BGPNeighbor) (*bgpNeighborResour
 		NextHopSelf:           types.BoolValue(tools.StringToBool(d.NextHopSelf)),
 		NextHopSelfAll:        types.BoolValue(tools.StringToBool(d.NextHopSelfAll)),
 		MultiHop:              types.BoolValue(tools.StringToBool(d.MultiHop)),
-		MultiProtocol:         types.BoolValue(tools.StringToBool(d.MultiProtocol)),
+		MultiProtocol:         types.BoolValue(hasBothBGPFamilies(family)),
+		Family:                tools.StringSliceToSet(family),
 		RRClient:              types.BoolValue(tools.StringToBool(d.RRClient)),
 		BFD:                   types.BoolValue(tools.StringToBool(d.BFD)),
 		KeepAlive:             types.Int64Value(tools.StringToInt64(d.KeepAlive)),
@@ -396,4 +434,68 @@ func convertBGPNeighborStructToSchema(d *quagga.BGPNeighbor) (*bgpNeighborResour
 		RouteMapIn:            types.StringValue(d.RouteMapIn.String()),
 		RouteMapOut:           types.StringValue(d.RouteMapOut.String()),
 	}, nil
+}
+
+// defaultBGPNeighborFamily mirrors the os-frr 2.0 migration of the multiprotocol flag.
+func defaultBGPNeighborFamily(peerIP string, multiProtocol bool) []string {
+	switch {
+	case multiProtocol:
+		return []string{"ipv4", "ipv6"}
+	case strings.Contains(peerIP, ":"):
+		return []string{"ipv6"}
+	default:
+		return []string{"ipv4"}
+	}
+}
+
+func hasBothBGPFamilies(family []string) bool {
+	return slices.Contains(family, "ipv4") && slices.Contains(family, "ipv6")
+}
+
+// bgpNeighborFamilyPlanModifier plans the default family when it is not configured.
+type bgpNeighborFamilyPlanModifier struct{}
+
+func (m bgpNeighborFamilyPlanModifier) Description(ctx context.Context) string {
+	return "Defaults to ipv6 for IPv6 peers, ipv4 and ipv6 when multi_protocol is enabled, otherwise ipv4."
+}
+
+func (m bgpNeighborFamilyPlanModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m bgpNeighborFamilyPlanModifier) PlanModifySet(ctx context.Context, req planmodifier.SetRequest, resp *planmodifier.SetResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	var peerIP types.String
+	var multiProtocol types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("peer_ip"), &peerIP)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("multi_protocol"), &multiProtocol)...)
+	if resp.Diagnostics.HasError() || peerIP.IsUnknown() || multiProtocol.IsUnknown() {
+		return
+	}
+	resp.PlanValue = tools.StringSliceToSet(defaultBGPNeighborFamily(peerIP.ValueString(), multiProtocol.ValueBool()))
+}
+
+// bgpNeighborMultiProtocolPlanModifier derives multi_protocol from family when it is not configured.
+type bgpNeighborMultiProtocolPlanModifier struct{}
+
+func (m bgpNeighborMultiProtocolPlanModifier) Description(ctx context.Context) string {
+	return "Defaults to true when family contains both ipv4 and ipv6, otherwise false."
+}
+
+func (m bgpNeighborMultiProtocolPlanModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m bgpNeighborMultiProtocolPlanModifier) PlanModifyBool(ctx context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	var family types.Set
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("family"), &family)...)
+	if resp.Diagnostics.HasError() || family.IsUnknown() {
+		return
+	}
+	resp.PlanValue = types.BoolValue(hasBothBGPFamilies(tools.SetToStringSlice(family)))
 }

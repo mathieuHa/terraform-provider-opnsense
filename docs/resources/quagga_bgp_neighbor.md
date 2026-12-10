@@ -55,7 +55,7 @@ resource "opnsense_quagga_bgp_neighbor" "example0" {
   next_hop_self     = true
   next_hop_self_all = true
   multi_hop         = true
-  multi_protocol    = true
+  family            = ["ipv4", "ipv6"]
   rr_client         = true
   bfd               = true
 
@@ -91,13 +91,14 @@ resource "opnsense_quagga_bgp_neighbor" "example0" {
 - `description` (String) An optional description for this neighbor. Defaults to `""`.
 - `disable_connected_check` (Boolean) Enable to allow peerings between directly connected eBGP peers using loopback addresses. Defaults to `false`.
 - `enabled` (Boolean) Enable this neighbor. Defaults to `true`.
+- `family` (Set of String) Address families to activate for this neighbor (`ipv4`, `ipv6`). Before os-frr 2.0 only the default and `["ipv4", "ipv6"]` (sent as multiprotocol) can be set. Defaults to `["ipv6"]` when `peer_ip` is an IPv6 address, `["ipv4", "ipv6"]` when `multi_protocol` is enabled, otherwise `["ipv4"]`.
 - `hold_down` (Number) The time in seconds when a neighbor is considered dead. This is usually 3 times the keepalive timer. Defaults to `180`.
 - `keep_alive` (Number) Enable Keepalive timer to check if the neighbor is still up. Defaults to `60`.
 - `link_local_interface` (String) Interface to use for IPv6 link-local neighbours. Must be a valid OPNsense interface in lowercase (e.g. `wan`). Please refer to the FRR documentation for more information. Defaults to `""`.
 - `local_ip` (String) The local IP connecting to the neighbor. This is only required for BGP authentication. Defaults to `""`.
-- `md5_password` (String) The password for BGP authentication. Defaults to `""`.
+- `md5_password` (String, Sensitive) The password for BGP authentication. Defaults to `""`.
 - `multi_hop` (Boolean) Enable multi-hop. Specifying ebgp-multihop allows sessions with eBGP neighbors to establish when they are multiple hops away. When the neighbor is not directly connected and this knob is not enabled, the session will not establish. Defaults to `false`.
-- `multi_protocol` (Boolean) Mark this neighbor as multiprotocol capable per RFC 2283. Defaults to `false`.
+- `multi_protocol` (Boolean, Deprecated) Mark this neighbor as multiprotocol capable per RFC 2283, i.e. activate both the IPv4 and IPv6 address families. Equivalent to `family = ["ipv4", "ipv6"]`, which replaces it since os-frr 2.0. Defaults to `false`.
 - `next_hop_self` (Boolean) Enable the next-hop-self command. Defaults to `false`.
 - `next_hop_self_all` (Boolean) Add the parameter "all" after next-hop-self command. Defaults to `false`.
 - `prefix_list_in` (String) The prefix list ID for inbound direction. Defaults to `""`.

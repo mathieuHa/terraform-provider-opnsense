@@ -3,6 +3,7 @@ package wireguard
 import (
 	"context"
 
+	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/wireguard"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
 	"github.com/browningluke/terraform-provider-opnsense/internal/validators"
@@ -32,6 +33,12 @@ type serverResourceModel struct {
 	Peers         types.Set    `tfsdk:"peers"`
 	DisableRoutes types.Bool   `tfsdk:"disable_routes"`
 	Gateway       types.String `tfsdk:"gateway"`
+	CarpDependOn  types.String `tfsdk:"carp_depend_on"`
+	Debug         types.Bool   `tfsdk:"debug"`
+
+	PeerEndpoint   types.String `tfsdk:"peer_endpoint"`
+	PeerDNS        types.String `tfsdk:"peer_dns"`
+	PeerAllowedIPs types.String `tfsdk:"peer_allowed_ips"`
 
 	Id       types.String `tfsdk:"id"`
 	Instance types.String `tfsdk:"instance"`
@@ -109,6 +116,36 @@ func serverResourceSchema() schema.Schema {
 					validators.RequiredWhenBool(path.MatchRoot("disable_routes"), true),
 				},
 			},
+			"carp_depend_on": schema.StringAttribute{
+				MarkdownDescription: "The ID of the CARP virtual IP to depend on. When this virtual address is not in master state, then the instance will be shutdown. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"debug": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, set the debug flag on this instance for enhanced error logging. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"peer_endpoint": schema.StringAttribute{
+				MarkdownDescription: "The endpoint that the instance will be reachable at (e.g. `my.endpoint.local:51820`), only used by the peer generator. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"peer_dns": schema.StringAttribute{
+				MarkdownDescription: "The comma-separated DNS servers to use when peers connect, only used by the peer generator. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"peer_allowed_ips": schema.StringAttribute{
+				MarkdownDescription: "The comma-separated allowed IPs to use when peers connect, only used by the peer generator. When empty, the generator uses `0.0.0.0/0,::/0`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
 			"instance": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "The instance number to give the wg interface a unique name (wgX).",
@@ -185,6 +222,26 @@ func serverDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "The gateway IP here when using Disable Routes feature.",
 				Computed:            true,
 			},
+			"carp_depend_on": dschema.StringAttribute{
+				MarkdownDescription: "The ID of the CARP virtual IP to depend on. When this virtual address is not in master state, then the instance will be shutdown.",
+				Computed:            true,
+			},
+			"debug": dschema.BoolAttribute{
+				MarkdownDescription: "Whether the debug flag is set on this instance for enhanced error logging.",
+				Computed:            true,
+			},
+			"peer_endpoint": dschema.StringAttribute{
+				MarkdownDescription: "The endpoint that the instance will be reachable at, only used by the peer generator.",
+				Computed:            true,
+			},
+			"peer_dns": dschema.StringAttribute{
+				MarkdownDescription: "The comma-separated DNS servers to use when peers connect, only used by the peer generator.",
+				Computed:            true,
+			},
+			"peer_allowed_ips": dschema.StringAttribute{
+				MarkdownDescription: "The comma-separated allowed IPs to use when peers connect, only used by the peer generator.",
+				Computed:            true,
+			},
 			"instance": dschema.StringAttribute{
 				MarkdownDescription: "The instance number to give the wg interface a unique name (wgX).",
 				Computed:            true,
@@ -207,35 +264,45 @@ func convertServerSchemaToStruct(d *serverResourceModel) (*wireguard.Server, err
 	d.Peers.ElementsAs(context.Background(), &peersList, false)
 
 	return &wireguard.Server{
-		Enabled:       tools.BoolToString(d.Enabled.ValueBool()),
-		Name:          d.Name.ValueString(),
-		PublicKey:     d.PublicKey.ValueString(),
-		PrivateKey:    d.PrivateKey.ValueString(),
-		Port:          tools.Int64ToStringNegative(d.Port.ValueInt64()),
-		MTU:           tools.Int64ToStringNegative(d.MTU.ValueInt64()),
-		DNS:           dnsList,
-		TunnelAddress: tunnelAddressList,
-		Peers:         peersList,
-		DisableRoutes: tools.BoolToString(d.DisableRoutes.ValueBool()),
-		Gateway:       d.Gateway.ValueString(),
-		Instance:      "", // Instance must be set, but always to an empty string (plugin requirement)
+		Enabled:        tools.BoolToString(d.Enabled.ValueBool()),
+		Name:           d.Name.ValueString(),
+		PublicKey:      d.PublicKey.ValueString(),
+		PrivateKey:     d.PrivateKey.ValueString(),
+		Port:           tools.Int64ToStringNegative(d.Port.ValueInt64()),
+		MTU:            tools.Int64ToStringNegative(d.MTU.ValueInt64()),
+		DNS:            dnsList,
+		TunnelAddress:  tunnelAddressList,
+		Peers:          peersList,
+		DisableRoutes:  tools.BoolToString(d.DisableRoutes.ValueBool()),
+		Gateway:        d.Gateway.ValueString(),
+		CarpDependOn:   api.SelectedMap(d.CarpDependOn.ValueString()),
+		Debug:          tools.BoolToString(d.Debug.ValueBool()),
+		PeerEndpoint:   d.PeerEndpoint.ValueString(),
+		PeerDNS:        d.PeerDNS.ValueString(),
+		PeerAllowedIPs: d.PeerAllowedIPs.ValueString(),
+		Instance:       "", // Instance must be set, but always to an empty string (plugin requirement)
 	}, nil
 }
 
 func convertServerStructToSchema(d *wireguard.Server) (*serverResourceModel, error) {
 	model := &serverResourceModel{
-		Enabled:       types.BoolValue(tools.StringToBool(d.Enabled)),
-		Name:          types.StringValue(d.Name),
-		PublicKey:     types.StringValue(d.PublicKey),
-		PrivateKey:    types.StringValue(d.PrivateKey),
-		Port:          types.Int64Value(tools.StringToInt64(d.Port)),
-		MTU:           types.Int64Value(tools.StringToInt64(d.MTU)),
-		DNS:           types.SetNull(types.StringType),
-		TunnelAddress: types.SetNull(types.StringType),
-		Peers:         types.SetNull(types.StringType),
-		DisableRoutes: types.BoolValue(tools.StringToBool(d.DisableRoutes)),
-		Gateway:       types.StringValue(d.Gateway),
-		Instance:      types.StringValue(d.Instance),
+		Enabled:        types.BoolValue(tools.StringToBool(d.Enabled)),
+		Name:           types.StringValue(d.Name),
+		PublicKey:      types.StringValue(d.PublicKey),
+		PrivateKey:     types.StringValue(d.PrivateKey),
+		Port:           types.Int64Value(tools.StringToInt64(d.Port)),
+		MTU:            types.Int64Value(tools.StringToInt64(d.MTU)),
+		DNS:            types.SetNull(types.StringType),
+		TunnelAddress:  types.SetNull(types.StringType),
+		Peers:          types.SetNull(types.StringType),
+		DisableRoutes:  types.BoolValue(tools.StringToBool(d.DisableRoutes)),
+		Gateway:        types.StringValue(d.Gateway),
+		CarpDependOn:   types.StringValue(d.CarpDependOn.String()),
+		Debug:          types.BoolValue(tools.StringToBool(d.Debug)),
+		PeerEndpoint:   types.StringValue(d.PeerEndpoint),
+		PeerDNS:        types.StringValue(d.PeerDNS),
+		PeerAllowedIPs: types.StringValue(d.PeerAllowedIPs),
+		Instance:       types.StringValue(d.Instance),
 	}
 
 	// Parse 'DNS'

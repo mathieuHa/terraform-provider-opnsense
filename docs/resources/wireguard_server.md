@@ -54,6 +54,11 @@ resource "opnsense_wireguard_server" "example0" {
   peers = [
     opnsense_wireguard_client.example0.id
   ]
+
+  // Defaults offered by the OPNsense peer generator
+  peer_endpoint    = "vpn.example.com:51820"
+  peer_dns         = "10.10.0.1"
+  peer_allowed_ips = "10.10.0.0/24"
 }
 ```
 
@@ -68,11 +73,16 @@ resource "opnsense_wireguard_server" "example0" {
 
 ### Optional
 
+- `carp_depend_on` (String) The ID of the CARP virtual IP to depend on. When this virtual address is not in master state, then the instance will be shutdown. Defaults to `""`.
+- `debug` (Boolean) When enabled, set the debug flag on this instance for enhanced error logging. Defaults to `false`.
 - `disable_routes` (Boolean) Disables installation of routes. Usually you only enable this to do own routing decisions via a local gateway and gateway rules. Defaults to `false`.
 - `dns` (Set of String) The interface specific DNS servers. Defaults to `[]`.
 - `enabled` (Boolean) Enable this server. Defaults to `true`.
 - `gateway` (String) The gateway IP here when using Disable Routes feature. You also have to add this as a gateway in OPNsense. Must be set when `disable_routes` is `true`. Defaults to `""`.
 - `mtu` (Number) The interface MTU for this interface. Set to `-1` to use the MTU from main interface. Defaults to `-1`.
+- `peer_allowed_ips` (String) The comma-separated allowed IPs to use when peers connect, only used by the peer generator. When empty, the generator uses `0.0.0.0/0,::/0`. Defaults to `""`.
+- `peer_dns` (String) The comma-separated DNS servers to use when peers connect, only used by the peer generator. Defaults to `""`.
+- `peer_endpoint` (String) The endpoint that the instance will be reachable at (e.g. `my.endpoint.local:51820`), only used by the peer generator. Defaults to `""`.
 - `peers` (Set of String) List of peer IDs for this server. Defaults to `[]`.
 - `port` (Number) The fixed port for this instance to listen on. The standard port range starts at 51820. Defaults to `-1`.
 - `tunnel_address` (Set of String) List of addresses to configure on the tunnel adapter. Please use CIDR notation like `"10.0.0.1/24"`. Defaults to `[]`.

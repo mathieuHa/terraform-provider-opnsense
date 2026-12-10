@@ -16,6 +16,7 @@ resource "opnsense_dnsmasq_host" "test_xl" {
   ip_addresses       = ["10.8.2.2", "::11"]
   hardware_addresses = ["00:25:96:12:34:56"]
   client_id          = "01:02:f4"
+  lease_time         = 86400
   is_ignored         = false
   comment            = "This is a test host"
   description        = "Test host"

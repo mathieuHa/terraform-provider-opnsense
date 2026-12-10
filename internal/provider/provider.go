@@ -484,6 +484,7 @@ func (p *opnsenseProvider) DataSources(ctx context.Context) []func() datasource.
 func (p *opnsenseProvider) EphemeralResources(ctx context.Context) []func() ephemeral.EphemeralResource {
 	controllers := [][]func() ephemeral.EphemeralResource{
 		openvpn.EphemeralResources(ctx),
+		wireguard.EphemeralResources(ctx),
 	}
 
 	var ephemerals []func() ephemeral.EphemeralResource

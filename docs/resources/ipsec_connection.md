@@ -61,7 +61,7 @@ resource "opnsense_ipsec_connection" "example" {
 - `send_certificate_request` (String) Whether to send a certificate request.
 - `udp_encapsulation` (String) Enable or disable UDP encapsulation.
 - `unique` (String) Whether the connection should use unique IDs.
-- `version` (String) IKE version to use (e.g., '1', '2').
+- `version` (String) IKE version to use: `0` (IKEv1+IKEv2), `1` (IKEv1) or `2` (IKEv2). IKEv1 is deprecated since OPNsense 26.7, prefer `2`.
 
 ### Optional
 
